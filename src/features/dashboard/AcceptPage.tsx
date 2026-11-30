@@ -94,9 +94,11 @@ function describeLoadError(error: AuthError) {
 }
 
 /** Sign-in / sign-up link that brings the user back to this invitation afterwards. */
-function authLink(base: string, invitationId: string) {
+function authLink(base: string, invitationId: string, email?: string | null) {
   const callbackURL = `${ROUTES.accept}?id=${encodeURIComponent(invitationId)}`;
-  return `${base}?callbackURL=${encodeURIComponent(callbackURL)}`;
+  const params = new URLSearchParams({ callbackURL });
+  if (email) params.set("email", email);
+  return `${base}?${params}`;
 }
 
 const capitalize = (value: string) =>
@@ -204,6 +206,7 @@ function LoadingCard() {
 function AcceptInvitation() {
   const router = useRouter();
   const invitationId = useSearchParams().get("id");
+  const invitedEmail = useSearchParams().get("email");
   const { data: session, isPending: isSessionPending } =
     authClient.useSession();
   const user = session?.user ?? null;
@@ -355,32 +358,43 @@ function AcceptInvitation() {
   // 2. Waiting for the session
   if (isSessionPending) return <LoadingCard />;
 
-  // 3. Signed out: sign in or sign up first, then come back here
+  // 3. Signed out: create an account (or sign in), then come back here
   if (!user) {
     return (
       <StatusCard icon={Mail} title="You've been invited to Help Make Travel">
         <p className="mt-3 text-ink-soft">
-          Sign in or create an account using the email address the invitation
-          was sent to. You&apos;ll come straight back here to accept it.
+          Create your account
+          {invitedEmail ? (
+            <>
+              {" "}
+              with{" "}
+              <span className="font-semibold text-ink">{invitedEmail}</span>
+            </>
+          ) : (
+            " with the email address the invitation was sent to"
+          )}
+          . You&apos;ll come straight back here to accept it.
         </p>
-        <div className="mt-7 space-y-3">
+        <div className="mt-7">
           <Link
-            href={authLink(ROUTES.signIn, invitationId)}
+            href={authLink(ROUTES.signUp, invitationId, invitedEmail)}
             className={primaryButton}
           >
-            Sign in to accept
-          </Link>
-          <Link
-            href={authLink(ROUTES.signUp, invitationId)}
-            className={secondaryButton}
-          >
-            Create an account
+            Create account to accept
           </Link>
         </div>
+        <p className="mt-6 text-sm text-ink-soft">
+          Already have an account?{" "}
+          <Link
+            href={authLink(ROUTES.signIn, invitationId)}
+            className="font-semibold text-lagoon hover:text-lagoon-deep"
+          >
+            Sign in
+          </Link>
+        </p>
       </StatusCard>
     );
   }
-
   // 4. Loading the invitation
   if (!current) return <LoadingCard />;
 
