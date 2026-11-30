@@ -9,6 +9,8 @@ import {
   Check,
   ChevronLeft,
   ChevronRight,
+  HandCoins,
+  Paperclip,
   Plus,
   Search,
 } from "lucide-react";
@@ -32,9 +34,24 @@ import {
   bhutanToday,
   type PayPreset,
 } from "./AccountDialogs";
+import { Modal } from "../../hotel/ui/Modal";
+import { PaymentFilesDialog } from "./PaymentFiles";
 
 const sizedInputCls = inputCls.replace(/\bw-full\b/, "").trim();
 const btn = (amount: string) => formatPrice(amount, "BTN");
+
+/** Suppliers you still owe money to, biggest first. */
+const owedSuppliers = (s: AccountsSummary) =>
+  s.suppliers
+    .filter((x) => Number(x.owed ?? 0) > 0)
+    .sort((a, b) => Number(b.owed) - Number(a.owed));
+
+const presetFor = (x: AccountSupplier): PayPreset => ({
+  supplierType: x.type,
+  supplierId: x.id,
+  name: x.name,
+  amount: x.owed && Number(x.owed) > 0 ? x.owed : undefined,
+});
 
 // ---------- period ----------
 
@@ -168,15 +185,22 @@ function Figure({
   note,
   tone = "plain",
   icon: Icon,
+  action,
+  highlight = false,
 }: {
   label: string;
   value: string;
   note?: React.ReactNode;
   tone?: "plain" | "good" | "bad";
   icon?: typeof ArrowDownLeft;
+  action?: React.ReactNode;
+  /** Draws attention: money still to pay. */
+  highlight?: boolean;
 }) {
   return (
-    <div className="rounded-2xl border border-line bg-white p-5">
+    <div
+      className={`flex flex-col rounded-2xl border p-5 ${highlight ? "border-marigold bg-marigold-tint/50" : "border-line bg-white"}`}
+    >
       <p className="flex items-center gap-1.5 text-sm font-medium text-ink-soft">
         {Icon && <Icon size={15} aria-hidden="true" />}
         {label}
@@ -193,16 +217,27 @@ function Figure({
         {value}
       </p>
       {note && <p className="mt-1 text-xs text-ink-soft">{note}</p>}
+      {action && <div className="mt-auto pt-4">{action}</div>}
     </div>
   );
 }
 
-function CashFigures({ s }: { s: AccountsSummary }) {
+function CashFigures({
+  s,
+  canPay,
+  onPayOwed,
+}: {
+  s: AccountsSummary;
+  canPay: boolean;
+  onPayOwed: () => void;
+}) {
   const net = Number(s.cash.net);
+  const owing = owedSuppliers(s);
+  const owed = Number(s.stillToPay);
   return (
     <section aria-labelledby="cash-h" className="mb-8">
       <h2 id="cash-h" className="mb-3 font-semibold text-ink">
-        Money that moved
+        Money in and owed
       </h2>
       <div className="grid gap-3 sm:grid-cols-3">
         <Figure
@@ -212,23 +247,140 @@ function CashFigures({ s }: { s: AccountsSummary }) {
           note={`${s.cash.customerPayments} customer payment${s.cash.customerPayments === 1 ? "" : "s"}`}
         />
         <Figure
-          icon={ArrowUpRight}
-          label="Money out"
-          value={btn(s.cash.out)}
+          icon={HandCoins}
+          label="Owed to suppliers"
+          value={btn(s.stillToPay)}
+          highlight={owed > 0}
           note={
-            Number(s.cash.refunds) > 0
-              ? `${btn(s.cash.paidToSuppliers)} to suppliers · ${btn(s.cash.refunds)} refunds`
-              : "Paid to suppliers and others"
+            owed > 0 ? (
+              <>
+                {owing.length} supplier{owing.length === 1 ? "" : "s"} to pay,
+                for all confirmed trips
+                {s.upcomingTrips?.nextStart && (
+                  <>
+                    <br />
+                    Next trip starts {fmtDay(s.upcomingTrips.nextStart)}
+                  </>
+                )}
+              </>
+            ) : (
+              "Nothing to pay right now"
+            )
+          }
+          action={
+            canPay && owed > 0 ? (
+              <button
+                type="button"
+                onClick={onPayOwed}
+                className="inline-flex h-10 items-center gap-1.5 rounded-full bg-ink px-4 text-sm font-semibold text-white hover:bg-lagoon-deep"
+              >
+                Pay suppliers
+              </button>
+            ) : undefined
           }
         />
         <Figure
-          label={net >= 0 ? "Net: more in than out" : "Net: more out than in"}
-          value={`${net > 0 ? "+" : net < 0 ? "−" : ""}${btn(String(Math.abs(net)))}`}
-          tone={net > 0 ? "good" : net < 0 ? "bad" : "plain"}
-          note="Money in minus money out"
+          icon={ArrowUpRight}
+          label="Paid out"
+          value={btn(s.cash.out)}
+          note={
+            <>
+              {Number(s.cash.refunds) > 0
+                ? `${btn(s.cash.paidToSuppliers)} to suppliers · ${btn(s.cash.refunds)} refunds`
+                : "Payments you've recorded"}
+              <br />
+              Net this period:{" "}
+              <span
+                className={
+                  net > 0
+                    ? "font-semibold text-emerald-700"
+                    : net < 0
+                      ? "font-semibold text-red-700"
+                      : ""
+                }
+              >
+                {`${net > 0 ? "+" : net < 0 ? "−" : ""}${btn(String(Math.abs(net)))}`}
+              </span>
+            </>
+          }
         />
       </div>
     </section>
+  );
+}
+
+/** Who you owe, biggest first: pick one to pay it. */
+function PayOwedDialog({
+  s,
+  open,
+  onClose,
+  onPick,
+  onOther,
+}: {
+  s: AccountsSummary | undefined;
+  open: boolean;
+  onClose: () => void;
+  onPick: (p: PayPreset) => void;
+  onOther: () => void;
+}) {
+  const owing = s ? owedSuppliers(s) : [];
+  return (
+    <Modal
+      open={open}
+      onClose={onClose}
+      size="sm"
+      title="Pay a supplier"
+      description={
+        s ? `You owe ${btn(s.stillToPay)} for all confirmed trips.` : undefined
+      }
+    >
+      <div className="overflow-y-auto px-3 py-3">
+        {owing.length === 0 ? (
+          <p className="px-3 py-6 text-center text-sm text-ink-soft">
+            You don&apos;t owe any supplier right now.
+          </p>
+        ) : (
+          <ul className="space-y-1">
+            {owing.map((x) => (
+              <li key={x.key}>
+                <button
+                  type="button"
+                  onClick={() => onPick(presetFor(x))}
+                  className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left hover:bg-mist focus-visible:bg-mist"
+                >
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate font-medium text-ink">
+                      {x.name}
+                    </span>
+                    <span className="block text-xs text-ink-soft">
+                      {supplierLabel(x.type)}
+                    </span>
+                  </span>
+                  <span className="shrink-0 font-semibold tabular-nums text-ink">
+                    {btn(x.owed!)}
+                  </span>
+                  <ChevronRight
+                    size={16}
+                    aria-hidden="true"
+                    className="shrink-0 text-ink-soft"
+                  />
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+      <p className="border-t border-line px-6 py-4 text-sm text-ink-soft">
+        Paying something else, like office rent or fuel?{" "}
+        <button
+          type="button"
+          onClick={onOther}
+          className="font-semibold text-lagoon-deep hover:underline"
+        >
+          Record another payment
+        </button>
+      </p>
+    </Modal>
   );
 }
 
@@ -389,14 +541,18 @@ function Suppliers({
   const [q, setQ] = useState("");
   const [all, setAll] = useState(false);
   const [type, setType] = useState<SupplierType | "">("");
+  const anyOwed = s.suppliers.some((x) => Number(x.owed ?? 0) > 0);
+  const [onlyOwedChoice, setOnlyOwed] = useState(true);
+  const onlyOwed = anyOwed && onlyOwedChoice;
   const list = useMemo(() => {
     const needle = q.trim().toLowerCase();
     return s.suppliers.filter(
       (x) =>
+        (!onlyOwed || Number(x.owed ?? 0) > 0) &&
         (!type || x.type === type) &&
         (!needle || x.name.toLowerCase().includes(needle)),
     );
-  }, [s.suppliers, q, type]);
+  }, [s.suppliers, q, type, onlyOwed]);
   const shown = all ? list : list.slice(0, 8);
   const types = [...new Set(s.suppliers.map((x) => x.type))];
 
@@ -415,10 +571,21 @@ function Suppliers({
             <strong className="font-semibold text-ink">
               {btn(s.stillToPay)}
             </strong>{" "}
-            for trips up to {fmtDay(s.period.to)}
+            for all confirmed trips. Trip costs and paid are for the period.
           </p>
         </div>
-        <div className="flex w-full gap-2 sm:w-auto">
+        <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
+          {anyOwed && (
+            <label className="inline-flex h-10 cursor-pointer items-center gap-2 text-sm text-ink">
+              <input
+                type="checkbox"
+                checked={onlyOwed}
+                onChange={(e) => setOnlyOwed(e.target.checked)}
+                className="size-4 accent-lagoon-deep"
+              />
+              Only owed
+            </label>
+          )}
           <div className="relative min-w-0 flex-1 sm:w-56 sm:flex-none">
             <Search
               size={15}
@@ -560,14 +727,7 @@ function PayButton({
   return (
     <button
       type="button"
-      onClick={() =>
-        onPay({
-          supplierType: x.type,
-          supplierId: x.id,
-          name: x.name,
-          amount: x.owed && Number(x.owed) > 0 ? x.owed : undefined,
-        })
-      }
+      onClick={() => onPay(presetFor(x))}
       aria-label={`Record a payment to ${x.name}`}
       className="inline-flex h-8 shrink-0 items-center rounded-full px-3 text-sm font-semibold text-ink ring-1 ring-inset ring-line hover:ring-ink/40"
     >
@@ -594,11 +754,15 @@ const txCategory = (t: Transaction) =>
 function Transactions({
   period,
   canVoid,
+  canPay,
   onVoid,
+  onFiles,
 }: {
   period: Period;
   canVoid: boolean;
+  canPay: boolean;
   onVoid: (t: Transaction) => void;
+  onFiles: (t: Transaction) => void;
 }) {
   const [direction, setDirection] = useState<"" | "in" | "out">("");
   const [page, setPage] = useState(1);
@@ -723,15 +887,32 @@ function Transactions({
                       {formatPrice(t.amount, t.currency)}
                     </p>
                   )}
-                  {canVoid && t.source === "supplier" && !t.voided && (
-                    <button
-                      type="button"
-                      onClick={() => onVoid(t)}
-                      className="mt-0.5 text-xs font-medium text-ink-soft hover:text-red-700"
-                    >
-                      Void
-                    </button>
-                  )}
+                  <div className="mt-0.5 flex items-center justify-end gap-3">
+                    {t.source === "supplier" && (t.fileCount || canPay) ? (
+                      <button
+                        type="button"
+                        onClick={() => onFiles(t)}
+                        aria-label={
+                          t.fileCount
+                            ? `${t.fileCount} receipt${t.fileCount === 1 ? "" : "s"} for ${t.description}`
+                            : `Add a receipt for ${t.description}`
+                        }
+                        className={`inline-flex items-center gap-1 text-xs font-medium ${t.fileCount ? "text-lagoon-deep hover:underline" : "text-ink-soft hover:text-ink"}`}
+                      >
+                        <Paperclip size={12} aria-hidden="true" />
+                        {t.fileCount ? t.fileCount : "Add"}
+                      </button>
+                    ) : null}
+                    {canVoid && t.source === "supplier" && !t.voided && (
+                      <button
+                        type="button"
+                        onClick={() => onVoid(t)}
+                        className="text-xs font-medium text-ink-soft hover:text-red-700"
+                      >
+                        Void
+                      </button>
+                    )}
+                  </div>
                 </div>
               </li>
             );
@@ -808,6 +989,8 @@ export function AccountsPage() {
 
   const [paying, setPaying] = useState<PayPreset | null | undefined>(undefined);
   const [voiding, setVoiding] = useState<Transaction | null>(null);
+  const [pickingOwed, setPickingOwed] = useState(false);
+  const [filesOf, setFilesOf] = useState<Transaction | null>(null);
   const canPay = ready && can({ payable: ["create"] });
   const canVoid = ready && can({ payable: ["update"] });
 
@@ -831,10 +1014,15 @@ export function AccountsPage() {
         {canPay && (
           <button
             type="button"
-            onClick={() => setPaying(null)}
+            // Start from what's owed; with nothing owed, go straight to the form.
+            onClick={() =>
+              s && Number(s.stillToPay) > 0
+                ? setPickingOwed(true)
+                : setPaying(null)
+            }
             className="inline-flex h-11 items-center gap-2 rounded-full bg-ink px-5 text-sm font-semibold text-white hover:bg-lagoon-deep"
           >
-            <Plus size={16} aria-hidden="true" /> Record payment out
+            <Plus size={16} aria-hidden="true" /> Pay a supplier
           </button>
         )}
       </div>
@@ -885,16 +1073,39 @@ export function AccountsPage() {
         <div
           className={`transition-opacity ${isPlaceholderData ? "opacity-60" : ""}`}
         >
-          <CashFigures s={s} />
+          <CashFigures
+            s={s}
+            canPay={canPay}
+            onPayOwed={() => setPickingOwed(true)}
+          />
           <TripFigures s={s} />
           <div className="mb-8 grid gap-6 xl:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
             <Categories s={s} />
             <Suppliers s={s} canPay={canPay} onPay={setPaying} />
           </div>
-          <Transactions period={period} canVoid={canVoid} onVoid={setVoiding} />
+          <Transactions
+            period={period}
+            canVoid={canVoid}
+            canPay={canPay}
+            onVoid={setVoiding}
+            onFiles={setFilesOf}
+          />
         </div>
       )}
 
+      <PayOwedDialog
+        s={s}
+        open={pickingOwed}
+        onClose={() => setPickingOwed(false)}
+        onPick={(p) => {
+          setPickingOwed(false);
+          setPaying(p);
+        }}
+        onOther={() => {
+          setPickingOwed(false);
+          setPaying(null);
+        }}
+      />
       <SupplierPaymentDialog
         open={paying !== undefined}
         preset={paying}
@@ -903,6 +1114,12 @@ export function AccountsPage() {
       <VoidSupplierPaymentDialog
         tx={voiding}
         onClose={() => setVoiding(null)}
+      />
+      <PaymentFilesDialog
+        tx={filesOf}
+        onClose={() => setFilesOf(null)}
+        canAdd={canPay}
+        canDelete={canVoid}
       />
     </div>
   );

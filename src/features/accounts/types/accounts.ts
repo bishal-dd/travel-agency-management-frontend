@@ -58,6 +58,8 @@ export interface AccountsSummary {
     governmentFees: string;
   };
   stillToPay: string;
+  /** Confirmed trips that haven't started yet; when the next one starts. */
+  upcomingTrips?: { count: number; nextStart: string | null };
   categories: { type: SupplierType; cost: string; paid: string }[];
   suppliers: AccountSupplier[];
   missingRates: string[];
@@ -95,6 +97,19 @@ export interface Transaction {
   notes: string | null;
   voided: boolean;
   voidReason: string | null;
+  /** Receipts attached (payments out to suppliers). */
+  fileCount?: number;
+}
+
+/** A receipt or screenshot on a payment out. */
+export interface PaymentFile {
+  id: string;
+  paymentId: string;
+  fileName: string;
+  contentType: string;
+  sizeBytes: number;
+  uploadedBy: string | null;
+  createdAt: string;
 }
 
 export interface TransactionsResponse {
