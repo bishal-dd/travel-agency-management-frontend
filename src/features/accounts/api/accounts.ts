@@ -56,7 +56,11 @@ export const listTransactions = (p: TransactionsParams) =>
   send<TransactionsResponse>("GET", `/accounts/transactions${qs({ ...p })}`);
 
 export const recordSupplierPayment = (input: RecordSupplierPaymentInput) =>
-  send<{ success: boolean }>("POST", "/accounts/supplier-payments", input);
+  send<{ success: boolean; data: { id: string } }>(
+    "POST",
+    "/accounts/supplier-payments",
+    input,
+  );
 
 export const voidSupplierPayment = (paymentId: string, reason: string) =>
   send<{ success: boolean }>(

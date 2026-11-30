@@ -77,7 +77,7 @@ export function useBookingOptions(q: string, enabled: boolean) {
   });
 }
 
-function useAccountsMutation<V>(run: (v: V) => Promise<unknown>) {
+function useAccountsMutation<V, R = unknown>(run: (v: V) => Promise<R>) {
   const queryClient = useQueryClient();
   const orgId = useOrgId();
   return useMutation({

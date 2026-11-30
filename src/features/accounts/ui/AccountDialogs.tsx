@@ -22,6 +22,8 @@ import {
   type SupplierType,
   type Transaction,
 } from "../types/accounts";
+import { useUploadPaymentFiles } from "../hooks/usePaymentFiles";
+import { ReceiptPicker, UploadingList } from "./PaymentFiles";
 
 const sizedInputCls = inputCls.replace(/\bw-full\b/, "").trim();
 const CURRENCIES = ["BTN", "USD", "INR", "EUR", "GBP", "AUD", "SGD", "JPY"];
@@ -305,10 +307,19 @@ export function SupplierPaymentDialog({
   const [reference, setReference] = useState("");
   const [notes, setNotes] = useState("");
   const [formError, setFormError] = useState<string | null>(null);
+  const [receipts, setReceipts] = useState<File[]>([]);
+  const receiptUploads = useUploadPaymentFiles();
+  const [uploading, setUploading] = useState(false);
+  /** Saved, but some receipts didn't upload: say which, then close. */
+  const [failedUploads, setFailedUploads] = useState(false);
 
   useEffect(() => {
     if (!open) return;
     const today = bhutanToday();
+    setReceipts([]);
+    receiptUploads.clear();
+    setUploading(false);
+    setFailedUploads(false);
     setType(preset?.supplierType ?? "hotel");
     setPicked(
       preset?.supplierId ? { id: preset.supplierId, name: preset.name } : null,
@@ -378,228 +389,283 @@ export function SupplierPaymentDialog({
         reference: reference.trim() || null,
         notes: notes.trim() || null,
       },
-      { onSuccess: onClose },
+      {
+        onSuccess: async ({ data }) => {
+          if (!receipts.length) return onClose();
+          // The payment is saved; now its receipts go to storage.
+          setUploading(true);
+          const failed = await receiptUploads.upload(data.id, receipts);
+          setUploading(false);
+          if (failed === 0) onClose();
+          else setFailedUploads(true);
+        },
+      },
     );
   }
+
+  const saving = record.isPending || uploading;
 
   return (
     <Modal
       open={open}
       onClose={onClose}
-      locked={record.isPending}
+      locked={saving}
       size="sm"
       title="Record money paid out"
       description="A payment you made to a hotel, guide, driver, the government or anyone else."
     >
-      <form
-        onSubmit={onSubmit}
-        noValidate
-        className="flex min-h-0 flex-1 flex-col"
-      >
-        <div className="space-y-5 overflow-y-auto px-6 py-6">
-          <fieldset>
-            <legend className="mb-1.5 text-sm font-medium text-ink">
-              Paid to
-            </legend>
-            <div className="flex flex-wrap gap-1.5">
-              {SUPPLIER_TYPES.map((t) => (
-                <button
-                  key={t.value}
-                  type="button"
-                  aria-pressed={type === t.value}
-                  onClick={() => changeType(t.value)}
-                  className={`h-8 rounded-full px-3 text-sm font-medium transition-colors ${
-                    type === t.value
-                      ? "bg-ink text-white"
-                      : "bg-mist/70 text-ink hover:bg-mist"
-                  }`}
-                >
-                  {t.label}
-                </button>
-              ))}
-            </div>
-          </fieldset>
+      {failedUploads ? (
+        <div className="flex min-h-0 flex-1 flex-col">
+          <div className="space-y-4 overflow-y-auto px-6 py-6">
+            <p
+              role="alert"
+              className="rounded-xl bg-marigold-tint px-4 py-3 text-sm text-ink"
+            >
+              The payment is saved, but these receipts didn&apos;t upload. Add
+              them again from the 📎 on the payment in Transactions.
+            </p>
+            <UploadingList uploads={receiptUploads.uploads} />
+          </div>
+          <div className="flex justify-end border-t border-line px-6 py-4">
+            <button
+              type="button"
+              onClick={onClose}
+              className="inline-flex h-10 items-center rounded-full bg-ink px-5 text-sm font-semibold text-white hover:bg-lagoon-deep"
+            >
+              Done
+            </button>
+          </div>
+        </div>
+      ) : (
+        <form
+          onSubmit={onSubmit}
+          noValidate
+          className="flex min-h-0 flex-1 flex-col"
+        >
+          <div className="space-y-5 overflow-y-auto px-6 py-6">
+            <fieldset>
+              <legend className="mb-1.5 text-sm font-medium text-ink">
+                Paid to
+              </legend>
+              <div className="flex flex-wrap gap-1.5">
+                {SUPPLIER_TYPES.map((t) => (
+                  <button
+                    key={t.value}
+                    type="button"
+                    aria-pressed={type === t.value}
+                    onClick={() => changeType(t.value)}
+                    className={`h-8 rounded-full px-3 text-sm font-medium transition-colors ${
+                      type === t.value
+                        ? "bg-ink text-white"
+                        : "bg-mist/70 text-ink hover:bg-mist"
+                    }`}
+                  >
+                    {t.label}
+                  </button>
+                ))}
+              </div>
+            </fieldset>
 
-          {listed ? (
+            {listed ? (
+              <div>
+                <label
+                  htmlFor="sp-payee"
+                  className="mb-1.5 block text-sm font-medium text-ink"
+                >
+                  Which {type === "vehicle" ? "vehicle" : type}?
+                </label>
+                <PayeePicker
+                  type={type}
+                  selected={picked}
+                  onSelect={setPicked}
+                />
+              </div>
+            ) : (
+              <Field
+                label={
+                  type === "government"
+                    ? "Office (optional)"
+                    : "Who did you pay?"
+                }
+                htmlFor="sp-name"
+              >
+                <input
+                  id="sp-name"
+                  value={payeeName}
+                  maxLength={120}
+                  onChange={(e) => setPayeeName(e.target.value)}
+                  placeholder={NAME_PLACEHOLDER[type]}
+                  className={inputCls}
+                />
+              </Field>
+            )}
+
             <div>
               <label
-                htmlFor="sp-payee"
+                htmlFor="sp-amount"
                 className="mb-1.5 block text-sm font-medium text-ink"
               >
-                Which {type === "vehicle" ? "vehicle" : type}?
+                Amount paid
               </label>
-              <PayeePicker type={type} selected={picked} onSelect={setPicked} />
-            </div>
-          ) : (
-            <Field
-              label={
-                type === "government" ? "Office (optional)" : "Who did you pay?"
-              }
-              htmlFor="sp-name"
-            >
-              <input
-                id="sp-name"
-                value={payeeName}
-                maxLength={120}
-                onChange={(e) => setPayeeName(e.target.value)}
-                placeholder={NAME_PLACEHOLDER[type]}
-                className={inputCls}
-              />
-            </Field>
-          )}
-
-          <div>
-            <label
-              htmlFor="sp-amount"
-              className="mb-1.5 block text-sm font-medium text-ink"
-            >
-              Amount paid
-            </label>
-            <div className="flex gap-2">
-              <input
-                id="sp-amount"
-                inputMode="decimal"
-                value={amount}
-                onChange={(e) =>
-                  setAmount(e.target.value.replace(/[^\d.,]/g, ""))
-                }
-                placeholder="0.00"
-                className={`${inputCls} min-w-0 flex-1 text-right text-lg font-semibold tabular-nums`}
-              />
-              <div className="relative shrink-0">
-                <select
-                  aria-label="Currency"
-                  value={currency}
-                  onChange={(e) => setCurrency(e.target.value)}
-                  className={`${sizedInputCls} w-24 appearance-none pr-8 font-mono font-semibold`}
-                >
-                  {CURRENCIES.map((c) => (
-                    <option key={c} value={c}>
-                      {c}
-                    </option>
-                  ))}
-                </select>
-                <ChevronDown
-                  size={14}
-                  aria-hidden="true"
-                  className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-ink-soft"
-                />
-              </div>
-            </div>
-          </div>
-
-          {foreign && (
-            <div className="rounded-xl bg-mist/60 px-4 py-3">
-              <label
-                htmlFor="sp-rate"
-                className="block text-sm font-medium text-ink"
-              >
-                Exchange rate used
-              </label>
-              <div className="mt-1.5 flex items-center gap-2 text-sm text-ink-soft">
-                <span className="shrink-0">1 {currency} =</span>
+              <div className="flex gap-2">
                 <input
-                  id="sp-rate"
+                  id="sp-amount"
                   inputMode="decimal"
-                  value={btnRate}
+                  value={amount}
                   onChange={(e) =>
-                    setBtnRate(e.target.value.replace(/[^\d.]/g, ""))
+                    setAmount(e.target.value.replace(/[^\d.,]/g, ""))
                   }
-                  placeholder="Your agency's rate"
-                  className={`${inputCls} min-w-0 flex-1 text-right tabular-nums`}
+                  placeholder="0.00"
+                  className={`${inputCls} min-w-0 flex-1 text-right text-lg font-semibold tabular-nums`}
                 />
-                <span className="shrink-0">BTN</span>
+                <div className="relative shrink-0">
+                  <select
+                    aria-label="Currency"
+                    value={currency}
+                    onChange={(e) => setCurrency(e.target.value)}
+                    className={`${sizedInputCls} w-24 appearance-none pr-8 font-mono font-semibold`}
+                  >
+                    {CURRENCIES.map((c) => (
+                      <option key={c} value={c}>
+                        {c}
+                      </option>
+                    ))}
+                  </select>
+                  <ChevronDown
+                    size={14}
+                    aria-hidden="true"
+                    className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-ink-soft"
+                  />
+                </div>
               </div>
-              <p className="mt-1.5 text-xs text-ink-soft">
-                {preview
-                  ? `Counts as ${formatPrice(preview, "BTN")} in your accounts.`
-                  : "Leave empty to use your exchange rates."}
-              </p>
             </div>
-          )}
 
-          <div className="grid gap-4 sm:grid-cols-2">
-            <Field label="Method" htmlFor="sp-method">
-              <div className="relative">
-                <select
-                  id="sp-method"
-                  value={method}
-                  onChange={(e) => setMethod(e.target.value as PaymentMethod)}
-                  className={`${inputCls} appearance-none pr-9`}
+            {foreign && (
+              <div className="rounded-xl bg-mist/60 px-4 py-3">
+                <label
+                  htmlFor="sp-rate"
+                  className="block text-sm font-medium text-ink"
                 >
-                  {PAYMENT_METHODS.map((m) => (
-                    <option key={m.value} value={m.value}>
-                      {m.label}
-                    </option>
-                  ))}
-                </select>
-                <ChevronDown
-                  size={15}
-                  aria-hidden="true"
-                  className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-ink-soft"
-                />
+                  Exchange rate used
+                </label>
+                <div className="mt-1.5 flex items-center gap-2 text-sm text-ink-soft">
+                  <span className="shrink-0">1 {currency} =</span>
+                  <input
+                    id="sp-rate"
+                    inputMode="decimal"
+                    value={btnRate}
+                    onChange={(e) =>
+                      setBtnRate(e.target.value.replace(/[^\d.]/g, ""))
+                    }
+                    placeholder="Your agency's rate"
+                    className={`${inputCls} min-w-0 flex-1 text-right tabular-nums`}
+                  />
+                  <span className="shrink-0">BTN</span>
+                </div>
+                <p className="mt-1.5 text-xs text-ink-soft">
+                  {preview
+                    ? `Counts as ${formatPrice(preview, "BTN")} in your accounts.`
+                    : "Leave empty to use your exchange rates."}
+                </p>
               </div>
-            </Field>
-            <Field label="Paid on" htmlFor="sp-date">
+            )}
+
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field label="Method" htmlFor="sp-method">
+                <div className="relative">
+                  <select
+                    id="sp-method"
+                    value={method}
+                    onChange={(e) => setMethod(e.target.value as PaymentMethod)}
+                    className={`${inputCls} appearance-none pr-9`}
+                  >
+                    {PAYMENT_METHODS.map((m) => (
+                      <option key={m.value} value={m.value}>
+                        {m.label}
+                      </option>
+                    ))}
+                  </select>
+                  <ChevronDown
+                    size={15}
+                    aria-hidden="true"
+                    className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-ink-soft"
+                  />
+                </div>
+              </Field>
+              <Field label="Paid on" htmlFor="sp-date">
+                <input
+                  id="sp-date"
+                  type="date"
+                  max={maxDate}
+                  value={paidOn}
+                  onChange={(e) => setPaidOn(e.target.value)}
+                  className={inputCls}
+                />
+              </Field>
+            </div>
+
+            <div>
+              <p className="mb-1.5 text-sm font-medium text-ink">
+                Booking{" "}
+                <span className="font-normal text-ink-soft">(optional)</span>
+              </p>
+              <BookingPicker value={booking} onChange={setBooking} />
+            </div>
+
+            <Field
+              label="Reference"
+              htmlFor="sp-ref"
+              hint="Bank reference, cheque or bill number. Optional."
+            >
               <input
-                id="sp-date"
-                type="date"
-                max={maxDate}
-                value={paidOn}
-                onChange={(e) => setPaidOn(e.target.value)}
+                id="sp-ref"
+                value={reference}
+                maxLength={120}
+                onChange={(e) => setReference(e.target.value)}
                 className={inputCls}
               />
             </Field>
+            <Field label="Notes" htmlFor="sp-notes">
+              <textarea
+                id="sp-notes"
+                rows={2}
+                maxLength={1000}
+                value={notes}
+                onChange={(e) => setNotes(e.target.value)}
+                className={`${inputCls} h-auto py-2.5`}
+              />
+            </Field>
+
+            <ReceiptPicker
+              files={receipts}
+              onChange={setReceipts}
+              disabled={saving}
+            />
+            {uploading && <UploadingList uploads={receiptUploads.uploads} />}
           </div>
 
-          <div>
-            <p className="mb-1.5 text-sm font-medium text-ink">
-              Booking{" "}
-              <span className="font-normal text-ink-soft">(optional)</span>
+          {formError && (
+            <p
+              role="alert"
+              className="mx-6 mb-4 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700"
+            >
+              {formError}
             </p>
-            <BookingPicker value={booking} onChange={setBooking} />
-          </div>
-
-          <Field
-            label="Reference"
-            htmlFor="sp-ref"
-            hint="Bank reference, cheque or bill number. Optional."
-          >
-            <input
-              id="sp-ref"
-              value={reference}
-              maxLength={120}
-              onChange={(e) => setReference(e.target.value)}
-              className={inputCls}
-            />
-          </Field>
-          <Field label="Notes" htmlFor="sp-notes">
-            <textarea
-              id="sp-notes"
-              rows={2}
-              maxLength={1000}
-              value={notes}
-              onChange={(e) => setNotes(e.target.value)}
-              className={`${inputCls} h-auto py-2.5`}
-            />
-          </Field>
-        </div>
-
-        {formError && (
-          <p
-            role="alert"
-            className="mx-6 mb-4 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700"
-          >
-            {formError}
-          </p>
-        )}
-        <ServerError error={record.error} />
-        <Footer
-          onCancel={onClose}
-          pending={record.isPending}
-          label="Record payment"
-        />
-      </form>
+          )}
+          <ServerError error={record.error} />
+          <Footer
+            onCancel={onClose}
+            pending={saving}
+            label={
+              uploading
+                ? "Uploading receipts..."
+                : receipts.length
+                  ? `Record payment with ${receipts.length} receipt${receipts.length === 1 ? "" : "s"}`
+                  : "Record payment"
+            }
+          />
+        </form>
+      )}
     </Modal>
   );
 }
