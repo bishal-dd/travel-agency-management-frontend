@@ -15,6 +15,7 @@ import { DashboardTopbar } from "./DashboardTopbar";
 import { DashboardProvider } from "./DashboardContext";
 import { useAgencyDashboard } from "./useAgencyDashboard";
 import { CenteredState, Loading } from "./parts";
+import { ReadOnlyNotice, TrialBanner } from "../billing/ui/TrialBanner";
 
 /**
  * Closes the mobile drawer on navigation. It's the only place the shell reads
@@ -109,10 +110,15 @@ export function DashboardShell({ children }: { children: ReactNode }) {
 
           {/* The page-change rise animation now lives in dashboard/template.tsx */}
           <main className="min-w-0 p-5 sm:p-8 lg:p-12">
-            <div className="mx-auto w-full max-w-7xl">{children}</div>
+            <div className="mx-auto w-full max-w-7xl">
+              {isReady && <TrialBanner />}
+              {children}
+            </div>
           </main>
         </div>
       </div>
+
+      {isReady && <ReadOnlyNotice />}
 
       {/* Mobile drawer */}
       {isReady && menuOpen && (
