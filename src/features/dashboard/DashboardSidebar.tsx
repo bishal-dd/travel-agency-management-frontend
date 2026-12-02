@@ -22,6 +22,7 @@ import {
   Ticket,
   Users,
   UsersRound,
+  Receipt,
   Wallet,
   type LucideIcon,
 } from "lucide-react";
@@ -182,6 +183,12 @@ const settingsNav: NavItem[] = [
     href: "/dashboard/settings/trips",
     icon: ListChecks,
     needs: { operation: ["update"] },
+  },
+  {
+    label: "Billing",
+    href: "/dashboard/settings/billing",
+    icon: Receipt,
+    needs: { agency: ["update"] },
   },
 ];
 
