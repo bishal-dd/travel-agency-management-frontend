@@ -8,6 +8,8 @@ export interface CreateRoomPayload {
   totalRooms?: number;
   ratePrice?: string | null;
   rateCost?: string | null;
+  lowPrice?: string | null;
+  lowCost?: string | null;
   rateCurrency?: string | null;
   status?: "active" | "inactive";
 }
@@ -23,6 +25,8 @@ export interface Room {
   totalRooms: number;
   ratePrice: string | null;
   rateCost: string | null;
+  lowPrice: string | null;
+  lowCost: string | null;
   rateCurrency: string | null;
   status: "active" | "inactive";
   createdAt: string;
@@ -49,6 +53,8 @@ export interface UpdateRoomPayload {
   totalRooms?: number;
   ratePrice?: string | null;
   rateCost?: string | null;
+  lowPrice?: string | null;
+  lowCost?: string | null;
   rateCurrency?: string | null;
   status?: "active" | "inactive";
 }

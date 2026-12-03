@@ -191,13 +191,29 @@ export function lineProblem(l: DraftLine): string | null {
 }
 
 /** Ask the server for the rate only when the saved price can't be shown. */
+/** "2027-02-28" → "2027-03-01" */
+function nextDay(date: string) {
+  const d = new Date(`${date}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + 1);
+  return d.toISOString().slice(0, 10);
+}
+
 export function previewParams(
   l: DraftLine,
   bookingId: string,
+  /** The day's date: a hotel line is that night, priced by its season. */
+  date?: string,
 ): DefaultPriceParams | null {
   if (l.saved && l.saved.refs === refsOf(l)) return null;
   if (l.type === "hotel" && l.hotelRoomId)
-    return { bookingId, hotelRoomId: l.hotelRoomId };
+    return date
+      ? {
+          bookingId,
+          hotelRoomId: l.hotelRoomId,
+          checkIn: date,
+          checkOut: nextDay(date),
+        }
+      : { bookingId, hotelRoomId: l.hotelRoomId };
   if (l.type === "vehicle" && l.vehicleId) {
     return l.driverId
       ? { bookingId, vehicleId: l.vehicleId, driverId: l.driverId }

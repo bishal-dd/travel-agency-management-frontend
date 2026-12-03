@@ -212,7 +212,15 @@ export function BookingItemDialog({
   const defaultParams = useMemo<DefaultPriceParams | null>(() => {
     const bookingId = booking.id;
     if (form.type === "hotel" && form.hotelRoomId)
-      return { bookingId, hotelRoomId: form.hotelRoomId };
+      // With the stay's dates, so the right season's rate is used.
+      return form.startDate && form.endDate > form.startDate
+        ? {
+            bookingId,
+            hotelRoomId: form.hotelRoomId,
+            checkIn: form.startDate,
+            checkOut: form.endDate,
+          }
+        : { bookingId, hotelRoomId: form.hotelRoomId };
     if (form.type === "vehicle" && form.vehicleId) {
       return form.driverId
         ? { bookingId, vehicleId: form.vehicleId, driverId: form.driverId }
@@ -230,6 +238,8 @@ export function BookingItemDialog({
     form.driverId,
     form.guideId,
     form.serviceId,
+    form.startDate,
+    form.endDate,
     booking.id,
   ]);
 
@@ -813,6 +823,33 @@ export function BookingItemDialog({
                       </>
                     )}
                 </p>
+                {auto!.seasons && auto!.seasons.length > 1 && (
+                  <div className="mt-2 text-xs text-ink-soft">
+                    <p>
+                      This stay crosses seasons, so each night uses its own
+                      season&apos;s rate
+                      {isEdit
+                        ? " (the price above is the average per night):"
+                        : ". It's saved as one line per season:"}
+                    </p>
+                    <ul className="mt-1 space-y-0.5">
+                      {auto!.seasons.map((st) => (
+                        <li key={st.checkIn} className="tabular-nums">
+                          {st.nights} night{st.nights === 1 ? "" : "s"}{" "}
+                          {st.season} season
+                          {st.unitPrice && (
+                            <>
+                              {" at "}
+                              <span className="font-semibold text-ink">
+                                {formatPrice(st.unitPrice, booking.currency)}
+                              </span>
+                            </>
+                          )}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
                 {auto!.extraCost && (
                   <p className="mt-0.5 text-xs text-ink-soft">
                     Cost includes {auto!.extraCost.label}:{" "}

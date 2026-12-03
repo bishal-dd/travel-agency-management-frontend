@@ -20,6 +20,9 @@ export interface PricingSettings {
   visaExemptNationalities: string[];
 
   exemptNationalities: string[];
+
+  /** Months that are high season for hotels, 1 = Jan … 12 = Dec. */
+  highSeasonMonths: number[];
   /** null until the agency saves its own (defaults apply). */
   updatedAt: string | null;
 }

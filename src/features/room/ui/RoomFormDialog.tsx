@@ -6,6 +6,8 @@ import { useCreateRoom } from "../hooks/useCreateRoom";
 import { useUpdateRoom } from "../hooks/useUpdateRoom";
 import type { CreateRoomPayload, Room, UpdateRoomPayload } from "../types/room";
 import { Modal } from "../../hotel/ui/Modal";
+import { usePricingSettings } from "../../settings/hooks/usePricingSettings";
+import { describeMonths } from "../../settings/seasons";
 
 const ROOM_TYPES = [
   "Single",
@@ -24,9 +26,12 @@ type FormState = {
   maxAdults: number;
   maxChildren: number;
   totalRooms: number;
-  /** Default rate per room per night; "" = not set. */
+  /** High season rate per room per night; "" = not set. */
   ratePrice: string;
   rateCost: string;
+  /** Low season rate; "" = same as high season. */
+  lowPrice: string;
+  lowCost: string;
   rateCurrency: string;
   status: "active" | "inactive";
 };
@@ -49,6 +54,8 @@ const empty: FormState = {
   totalRooms: 1,
   ratePrice: "",
   rateCost: "",
+  lowPrice: "",
+  lowCost: "",
   rateCurrency: "BTN",
   status: "active",
 };
@@ -63,6 +70,8 @@ function fromRoom(r: Room): FormState {
     totalRooms: r.totalRooms,
     ratePrice: moneyText(r.ratePrice),
     rateCost: moneyText(r.rateCost),
+    lowPrice: moneyText(r.lowPrice),
+    lowCost: moneyText(r.lowCost),
     rateCurrency: r.rateCurrency ?? "BTN",
     status: r.status,
   };
@@ -84,6 +93,10 @@ function validate(f: FormState): Errors {
     e.ratePrice = "Enter an amount like 120 or 10200.";
   if (f.rateCost.trim() && !isMoney(f.rateCost))
     e.rateCost = "Enter an amount like 90 or 7500.";
+  if (f.lowPrice.trim() && !isMoney(f.lowPrice))
+    e.lowPrice = "Enter an amount like 100 or 8500.";
+  if (f.lowCost.trim() && !isMoney(f.lowCost))
+    e.lowCost = "Enter an amount like 70 or 6000.";
   return e;
 }
 
@@ -191,6 +204,8 @@ export function RoomFormDialog({ open, onClose, hotelId, room }: Props) {
   const error = isEdit ? update.error : create.error;
 
   const [form, setForm] = useState<FormState>(empty);
+  const { data: pricing } = usePricingSettings();
+  const highMonths = pricing ? describeMonths(pricing.highSeasonMonths) : null;
   const [errors, setErrors] = useState<Errors>({});
 
   // Fresh form + cleared server errors each time it opens.
@@ -227,8 +242,17 @@ export function RoomFormDialog({ open, onClose, hotelId, room }: Props) {
       rateCost: form.rateCost.trim()
         ? form.rateCost.trim().replace(/,/g, "")
         : null,
+      lowPrice: form.lowPrice.trim()
+        ? form.lowPrice.trim().replace(/,/g, "")
+        : null,
+      lowCost: form.lowCost.trim()
+        ? form.lowCost.trim().replace(/,/g, "")
+        : null,
       rateCurrency:
-        form.ratePrice.trim() || form.rateCost.trim()
+        form.ratePrice.trim() ||
+        form.rateCost.trim() ||
+        form.lowPrice.trim() ||
+        form.lowCost.trim()
           ? form.rateCurrency
           : null,
       status: form.status,
@@ -395,68 +419,104 @@ export function RoomFormDialog({ open, onClose, hotelId, room }: Props) {
           </Field>
 
           <div className="space-y-3 border-t border-line pt-5 sm:col-span-2">
-            <div>
-              <p className="text-sm font-semibold text-ink">
-                Rate per room per night
-              </p>
-              <p className="text-xs text-ink-soft">
-                Used to price this room automatically on bookings, converted
-                into each booking&apos;s currency. Optional, and agents can
-                still set a special price.
-              </p>
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <p className="text-sm font-semibold text-ink">
+                  Rates per room per night
+                </p>
+                <p className="text-xs text-ink-soft">
+                  Used to price this room on bookings, night by night by season.
+                  {highMonths && (
+                    <> High season is {highMonths} (Settings, Pricing).</>
+                  )}{" "}
+                  Leave low season empty if the price doesn&apos;t change.
+                </p>
+              </div>
+              <div className="relative w-[6.5rem] shrink-0">
+                <select
+                  value={form.rateCurrency}
+                  onChange={(e) => setField("rateCurrency", e.target.value)}
+                  aria-label="Rate currency"
+                  className={`${inputCls} appearance-none pr-8`}
+                >
+                  {[...new Set([form.rateCurrency, ...RATE_CURRENCIES])].map(
+                    (c) => (
+                      <option key={c}>{c}</option>
+                    ),
+                  )}
+                </select>
+                <ChevronDown
+                  size={14}
+                  aria-hidden="true"
+                  className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-ink-soft"
+                />
+              </div>
             </div>
-            <div className="grid grid-cols-[6.5rem_1fr_1fr] gap-3">
-              <Field label="Currency">
-                <div className="relative">
-                  <select
-                    value={form.rateCurrency}
-                    onChange={(e) => setField("rateCurrency", e.target.value)}
-                    aria-label="Rate currency"
-                    className={`${inputCls} appearance-none pr-8`}
+
+            <div
+              role="table"
+              aria-label="Rates per room per night"
+              className="grid grid-cols-[5.5rem_1fr_1fr] items-start gap-x-3 gap-y-2 sm:grid-cols-[7rem_1fr_1fr]"
+            >
+              <span role="columnheader">
+                <span className="sr-only">Season</span>
+              </span>
+              <span role="columnheader" className="text-xs text-ink-soft">
+                <span className="block font-medium text-ink">Price</span>
+                Customer pays
+              </span>
+              <span role="columnheader" className="text-xs text-ink-soft">
+                <span className="block font-medium text-ink">Cost</span>
+                You pay the hotel
+              </span>
+
+              {(
+                [
+                  ["High season", "ratePrice", "rateCost", "Not set"],
+                  ["Low season", "lowPrice", "lowCost", "Same as high"],
+                ] as const
+              ).map(([label, priceKey, costKey, placeholder]) => (
+                <div key={label} role="row" className="contents">
+                  <span
+                    role="rowheader"
+                    className="flex h-10 items-center text-sm font-medium text-ink"
                   >
-                    {[...new Set([form.rateCurrency, ...RATE_CURRENCIES])].map(
-                      (c) => (
-                        <option key={c}>{c}</option>
-                      ),
+                    {label}
+                  </span>
+                  <div role="cell">
+                    <input
+                      inputMode="decimal"
+                      value={form[priceKey]}
+                      onChange={(e) => setField(priceKey, e.target.value)}
+                      aria-invalid={!!errors[priceKey]}
+                      aria-label={`${label} price per night`}
+                      placeholder={placeholder}
+                      className={`${inputCls} text-right font-semibold tabular-nums`}
+                    />
+                    {errors[priceKey] && (
+                      <span className="mt-1 block text-xs text-red-600">
+                        {errors[priceKey]}
+                      </span>
                     )}
-                  </select>
-                  <ChevronDown
-                    size={14}
-                    aria-hidden="true"
-                    className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-ink-soft"
-                  />
+                  </div>
+                  <div role="cell">
+                    <input
+                      inputMode="decimal"
+                      value={form[costKey]}
+                      onChange={(e) => setField(costKey, e.target.value)}
+                      aria-invalid={!!errors[costKey]}
+                      aria-label={`${label} cost per night`}
+                      placeholder={placeholder}
+                      className={`${inputCls} text-right tabular-nums`}
+                    />
+                    {errors[costKey] && (
+                      <span className="mt-1 block text-xs text-red-600">
+                        {errors[costKey]}
+                      </span>
+                    )}
+                  </div>
                 </div>
-              </Field>
-              <Field
-                label="Price"
-                error={errors.ratePrice}
-                hint="Customer pays"
-              >
-                <input
-                  inputMode="decimal"
-                  value={form.ratePrice}
-                  onChange={(e) => setField("ratePrice", e.target.value)}
-                  aria-invalid={!!errors.ratePrice}
-                  aria-label="Rate price per night"
-                  placeholder="Not set"
-                  className={`${inputCls} text-right font-semibold tabular-nums`}
-                />
-              </Field>
-              <Field
-                label="Cost"
-                error={errors.rateCost}
-                hint="You pay the hotel"
-              >
-                <input
-                  inputMode="decimal"
-                  value={form.rateCost}
-                  onChange={(e) => setField("rateCost", e.target.value)}
-                  aria-invalid={!!errors.rateCost}
-                  aria-label="Rate cost per night"
-                  placeholder="Not set"
-                  className={`${inputCls} text-right tabular-nums`}
-                />
-              </Field>
+              ))}
             </div>
           </div>
         </div>

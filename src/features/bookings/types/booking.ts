@@ -246,6 +246,19 @@ export interface DefaultPriceParams {
   vehicleId?: string;
   driverId?: string;
   guideId?: string;
+  /** Hotels: the stay, so the right season's rate is used. */
+  checkIn?: string;
+  checkOut?: string;
+}
+
+/** A run of nights in one season, with that season's rate (booking currency). */
+export interface SeasonStretch {
+  season: "high" | "low";
+  checkIn: string;
+  checkOut: string;
+  nights: number;
+  unitPrice: string | null;
+  unitCost: string | null;
 }
 
 export interface DefaultPrice {
@@ -268,6 +281,11 @@ export interface DefaultPrice {
     amount: string; // in its own currency
     converted: string; // in the booking currency
   } | null;
+  /**
+   * Hotels with a low season rate, when dates were sent: the stay by season.
+   * Two entries = the stay crosses seasons (saved as one line per season).
+   */
+  seasons: SeasonStretch[] | null;
   /** Set when the agency has no exchange rate for this currency yet. */
   missingExchangeRate: string | null;
 }

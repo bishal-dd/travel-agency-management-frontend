@@ -1,7 +1,20 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Landmark, Loader2, Percent, Stamp, UserCheck } from "lucide-react";
+import {
+  CalendarRange,
+  Landmark,
+  Loader2,
+  Percent,
+  Stamp,
+  UserCheck,
+} from "lucide-react";
+import {
+  DEFAULT_HIGH_SEASON,
+  MONTHS,
+  describeMonths,
+  lowSeasonMonths,
+} from "../seasons";
 import { inputCls } from "../../shared/components/FormBits";
 import { TagInput } from "../../shared/components/TagInput";
 import {
@@ -33,6 +46,7 @@ const BHUTAN_DEFAULTS: Form = {
   visaCurrency: "USD",
   visaExemptNationalities: ["India"],
   exemptNationalities: ["Bhutan"],
+  highSeasonMonths: DEFAULT_HIGH_SEASON,
 };
 
 const COUNTRY_SUGGESTIONS = [
@@ -59,6 +73,7 @@ type Form = {
   visaCurrency: string;
   visaExemptNationalities: string[];
   exemptNationalities: string[];
+  highSeasonMonths: number[];
 };
 
 const num = (v: string) => String(Number(v));
@@ -80,6 +95,7 @@ function formFrom(s: PricingSettings): Form {
     visaCurrency: s.visaCurrency,
     visaExemptNationalities: s.visaExemptNationalities,
     exemptNationalities: s.exemptNationalities,
+    highSeasonMonths: [...s.highSeasonMonths].sort((a, b) => a - b),
   };
 }
 
@@ -127,6 +143,7 @@ function toInput(f: Form): PricingSettingsInput {
     visaCurrency: f.visaCurrency.trim().toUpperCase(),
     visaExemptNationalities: f.visaExemptNationalities,
     exemptNationalities: f.exemptNationalities,
+    highSeasonMonths: f.highSeasonMonths,
   };
 }
 
@@ -336,12 +353,13 @@ export function PricingSettingsPage() {
       <div className="mb-6 flex flex-wrap items-start justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-ink">
-            Taxes &amp; government fees
+            Pricing
           </h1>
           <p className="mt-1 max-w-xl text-sm text-ink-soft">
-            Used to work out GST, SDF and visa fees on every booking. Confirmed
-            bookings keep the fees they were confirmed with, so changes here
-            only affect inquiries and quotes.
+            GST, SDF and visa fees on every booking, and which months hotels
+            charge their high season rate. Confirmed bookings keep the fees they
+            were confirmed with, so changes here only affect inquiries and
+            quotes.
           </p>
         </div>
         <button
@@ -530,6 +548,62 @@ export function PricingSettingsPage() {
               suggestions={COUNTRY_SUGGESTIONS}
               placeholder="Add a country"
             />
+          </div>
+        </Card>
+
+        {/* Hotel seasons */}
+        <Card
+          icon={CalendarRange}
+          title="Hotel seasons"
+          description="Pick the high season months. Rooms with a low season rate use it in the other months, night by night."
+        >
+          <div>
+            <div
+              role="group"
+              aria-label="High season months"
+              className="grid grid-cols-4 gap-2 sm:grid-cols-6"
+            >
+              {MONTHS.map((name, i) => {
+                const m = i + 1;
+                const on = form.highSeasonMonths.includes(m);
+                return (
+                  <button
+                    key={name}
+                    type="button"
+                    aria-pressed={on}
+                    onClick={() =>
+                      set(
+                        "highSeasonMonths",
+                        on
+                          ? form.highSeasonMonths.filter((x) => x !== m)
+                          : [...form.highSeasonMonths, m].sort((a, b) => a - b),
+                      )
+                    }
+                    className={`h-10 rounded-xl text-sm font-semibold transition-colors ${
+                      on
+                        ? "bg-ink text-white"
+                        : "bg-white text-ink-soft ring-1 ring-inset ring-line hover:text-ink hover:ring-ink/40"
+                    }`}
+                  >
+                    {name}
+                  </button>
+                );
+              })}
+            </div>
+            <dl className="mt-4 grid gap-2 text-sm sm:grid-cols-2">
+              <div className="rounded-xl bg-mist/60 px-3.5 py-2.5">
+                <dt className="text-xs text-ink-soft">High season</dt>
+                <dd className="font-medium text-ink">
+                  {describeMonths(form.highSeasonMonths)}
+                </dd>
+              </div>
+              <div className="rounded-xl bg-mist/60 px-3.5 py-2.5">
+                <dt className="text-xs text-ink-soft">Low season</dt>
+                <dd className="font-medium text-ink">
+                  {describeMonths(lowSeasonMonths(form.highSeasonMonths))}
+                </dd>
+              </div>
+            </dl>
           </div>
         </Card>
 

@@ -19,9 +19,22 @@ import {
 export function useDayPlanPrices(
   bookingId: string,
   days: { lines: DraftLine[] }[],
+  /** Day 1's date: hotel nights are priced by their own season. */
+  startDate?: string,
 ) {
   const lines = useMemo(() => days.flatMap((d) => d.lines), [days]);
-  const params = lines.map((l) => previewParams(l, bookingId));
+  const dates = useMemo(
+    () =>
+      days.flatMap((d, i) => {
+        if (!startDate) return d.lines.map(() => undefined);
+        const t = new Date(`${startDate}T00:00:00Z`);
+        t.setUTCDate(t.getUTCDate() + i);
+        const iso = t.toISOString().slice(0, 10);
+        return d.lines.map(() => iso);
+      }),
+    [days, startDate],
+  );
+  const params = lines.map((l, i) => previewParams(l, bookingId, dates[i]));
 
   // One query per distinct lookup; lines with nothing to look up get none.
   const unique = new Map<string, NonNullable<(typeof params)[number]>>();
