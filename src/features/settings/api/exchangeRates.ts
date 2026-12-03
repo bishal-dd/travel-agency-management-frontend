@@ -1,6 +1,7 @@
 import type {
   ExchangeRateInput,
   ExchangeRatesResponse,
+  LiveRatesResponse,
 } from "../types/exchangeRate";
 
 const BACKEND_URL = process.env.NEXT_PUBLIC_BACKEND_URL;
@@ -34,4 +35,12 @@ export async function saveExchangeRates(
     body: JSON.stringify({ rates }),
   });
   return handleResponse<ExchangeRatesResponse>(res);
+}
+
+// GET /exchange-rates/live  (today's market rates, a suggestion only)
+export async function getLiveRates(): Promise<LiveRatesResponse> {
+  const res = await fetch(`${BACKEND_URL}/exchange-rates/live`, {
+    credentials: "include",
+  });
+  return handleResponse<LiveRatesResponse>(res);
 }
