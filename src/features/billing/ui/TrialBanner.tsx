@@ -57,9 +57,11 @@ export function TrialBanner() {
     );
   }
 
+  const planEnding = b.status === "active" && !b.free && b.daysLeft <= 3;
   const warn =
     (b.status === "trialing" && b.daysLeft <= WARN_DAYS) ||
-    b.status === "grace";
+    b.status === "grace" ||
+    planEnding;
   if (!warn || hidden) return null;
 
   return (
@@ -67,13 +69,22 @@ export function TrialBanner() {
       role="status"
       className="mb-6 flex flex-wrap items-center gap-3 rounded-2xl border border-marigold bg-marigold-tint/60 px-5 py-4 text-ink"
     >
-      {b.status === "grace" ? (
+      {b.status !== "trialing" ? (
         <AlertTriangle size={18} className="shrink-0" aria-hidden="true" />
       ) : (
         <Clock size={18} className="shrink-0" aria-hidden="true" />
       )}
       <p className="min-w-0 flex-1 basis-[calc(100%-2.5rem)] text-sm sm:basis-auto">
-        {b.status === "grace" ? (
+        {planEnding ? (
+          <>
+            <span className="font-semibold">
+              {`Your ${b.plan === "yearly" ? "yearly" : "monthly"} plan ends ${
+                b.daysLeft <= 1 ? "today" : `in ${days(b.daysLeft)}`
+              }.`}
+            </span>{" "}
+            Renew now so nothing stops on {fmtDate(b.paidUntil!)}.
+          </>
+        ) : b.status === "grace" ? (
           <>
             <span className="font-semibold">
               Your plan ended on {fmtDate(b.paidUntil!)}.
