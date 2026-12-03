@@ -94,6 +94,13 @@ export function PricingSection({
         <span className="text-sm font-semibold text-ink-soft">
           · {currency}
         </span>
+        {booking.rates?.mode === "live" && (
+          <span className="ml-2 inline-flex rounded-full bg-mist px-2.5 py-0.5 align-middle text-xs font-medium text-ink-soft">
+            {booking.rates.lockedDate
+              ? `Live rates locked on ${formatDayMonth(booking.rates.lockedDate)}`
+              : "Live rates · follows today's rate until the quote is sent"}
+          </span>
+        )}
       </h2>
 
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_18rem]">

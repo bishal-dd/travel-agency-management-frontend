@@ -2,9 +2,11 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   getExchangeRates,
   getLiveRates,
+  getRateMode,
   saveExchangeRates,
+  setRateMode,
 } from "../api/exchangeRates";
-import type { ExchangeRateInput } from "../types/exchangeRate";
+import type { ExchangeRateInput, RateMode } from "../types/exchangeRate";
 
 export function useExchangeRates() {
   return useQuery({
@@ -26,14 +28,37 @@ export function useSaveExchangeRates() {
   });
 }
 
-/** Today's market rates. Only fetched when the agency asks (enabled = false). */
-export function useLiveRates() {
+/** Today's market rates (stored daily by the backend). */
+export function useLiveRates(enabled: boolean) {
   return useQuery({
     queryKey: ["exchange-rates", "live"],
     queryFn: getLiveRates,
     select: (response) => response.data,
-    enabled: false,
-    staleTime: 60 * 60 * 1000,
+    enabled,
+    staleTime: 30 * 60 * 1000,
     retry: false,
+  });
+}
+
+/** Manual or live rates. */
+export function useRateMode() {
+  return useQuery({
+    queryKey: ["exchange-rates", "mode"],
+    queryFn: getRateMode,
+    select: (response) => response.data.mode,
+  });
+}
+
+/** Switch manual ↔ live. Open inquiries are re-priced, so refresh bookings too. */
+export function useSetRateMode() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (mode: RateMode) => setRateMode(mode),
+    onSuccess: (response) => {
+      queryClient.setQueryData(["exchange-rates", "mode"], response);
+      queryClient.invalidateQueries({
+        predicate: (q) => q.queryKey[0] !== "exchange-rates",
+      });
+    },
   });
 }

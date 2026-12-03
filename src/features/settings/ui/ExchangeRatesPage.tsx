@@ -1,12 +1,15 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Loader2, Plus, RefreshCw, Trash2 } from "lucide-react";
+import { Loader2, Plus, Trash2 } from "lucide-react";
+import type { RateMode } from "../types/exchangeRate";
 import { inputCls } from "../../shared/components/FormBits";
 import {
   useExchangeRates,
   useLiveRates,
+  useRateMode,
   useSaveExchangeRates,
+  useSetRateMode,
 } from "../hooks/useExchangeRates";
 import type { ExchangeRate } from "../types/exchangeRate";
 
@@ -47,17 +50,9 @@ const sameRows = (a: Row[], b: Row[]) =>
     ]),
   );
 
-/** "84.9979" → "84.9979"; trims trailing zeros ("1.0000" → "1"). */
-const liveText = (v: string) => String(Number(v));
-
-/** Is the row's rate already today's rate (to 2 decimals)? */
-const sameRate = (a: string, b: string) =>
-  Number(a).toFixed(2) === Number(b).toFixed(2);
-
 export function ExchangeRatesPage() {
+  const { data: mode } = useRateMode();
   const { data: rates, isPending, error } = useExchangeRates();
-  const live = useLiveRates();
-  const liveRates = live.data?.btnPerUnit;
   const save = useSaveExchangeRates();
   const [rows, setRows] = useState<Row[]>([]);
   const [base, setBase] = useState<Row[]>([]);
@@ -80,25 +75,6 @@ export function ExchangeRatesPage() {
 
   function update(k: string, patch: Partial<Row>) {
     setRows((rs) => rs.map((r) => (r.key === k ? { ...r, ...patch } : r)));
-    setSaved(false);
-  }
-
-  /** Rows whose currency has a live rate different from theirs. */
-  const canUse = liveRates
-    ? rows.filter((r) => {
-        const v = liveRates[r.currency.trim().toUpperCase()];
-        return v && !sameRate(r.btnPerUnit, v);
-      })
-    : [];
-
-  function applyAllLive() {
-    if (!liveRates) return;
-    setRows((rs) =>
-      rs.map((r) => {
-        const v = liveRates[r.currency.trim().toUpperCase()];
-        return v ? { ...r, btnPerUnit: liveText(v) } : r;
-      }),
-    );
     setSaved(false);
   }
 
@@ -137,248 +113,319 @@ export function ExchangeRatesPage() {
   return (
     <div className="max-w-2xl">
       <div className="mb-6">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <h1 className="text-2xl font-bold tracking-tight text-ink">
-            Exchange rates
-          </h1>
-          <button
-            type="button"
-            onClick={() => live.refetch()}
-            disabled={live.isFetching}
-            className="inline-flex h-9 items-center gap-1.5 rounded-full px-4 text-sm font-semibold text-ink ring-1 ring-inset ring-line hover:ring-ink/40 disabled:opacity-60"
-          >
-            <RefreshCw
-              size={14}
-              aria-hidden="true"
-              className={live.isFetching ? "animate-spin" : ""}
-            />
-            {liveRates ? "Check again" : "Get today's rates"}
-          </button>
-        </div>
+        <h1 className="text-2xl font-bold tracking-tight text-ink">
+          Exchange rates
+        </h1>
         <p className="mt-1 text-sm text-ink-soft">
-          Your working rates for quoting. Room, vehicle, guide and service rates
-          are converted into each booking&apos;s currency with these. Bookings
-          keep the rate they were priced at, so changing a rate here never
-          changes an existing quote.
+          Room, vehicle, guide and service rates, and the SDF and visa fees, are
+          converted into each booking&apos;s currency with these.
         </p>
       </div>
 
-      <div className="rounded-2xl border border-line bg-white">
-        {isPending ? (
-          <div className="space-y-3 p-5">
-            {[0, 1, 2].map((i) => (
-              <div key={i} className="h-10 animate-pulse rounded-lg bg-mist" />
-            ))}
-          </div>
-        ) : error ? (
-          <p className="p-5 text-sm text-red-700">
-            Couldn&apos;t load exchange rates: {error.message}
-          </p>
-        ) : (
-          <>
-            {live.error && (
-              <p
-                role="alert"
-                className="border-b border-line bg-red-50 px-5 py-3 text-sm text-red-700"
-              >
-                {live.error.message}
+      <ModePicker mode={mode} />
+
+      {mode === "live" ? (
+        <LiveRatesCard
+          manualCurrencies={(rates ?? []).map((r) => r.currency)}
+        />
+      ) : (
+        <>
+          <div className="rounded-2xl border border-line bg-white">
+            {isPending ? (
+              <div className="space-y-3 p-5">
+                {[0, 1, 2].map((i) => (
+                  <div
+                    key={i}
+                    className="h-10 animate-pulse rounded-lg bg-mist"
+                  />
+                ))}
+              </div>
+            ) : error ? (
+              <p className="p-5 text-sm text-red-700">
+                Couldn&apos;t load exchange rates: {error.message}
               </p>
-            )}
-            {liveRates && live.data && (
-              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line bg-mist/50 px-5 py-3">
-                <p className="min-w-0 text-sm text-ink-soft">
-                  Today&apos;s market rates are shown under each currency
-                  (updated{" "}
-                  {new Date(live.data.updatedAt).toLocaleString("en-GB", {
-                    day: "numeric",
-                    month: "short",
-                    hour: "2-digit",
-                    minute: "2-digit",
-                  })}
-                  ). Your bank&apos;s rate may differ, so use them only if they
-                  suit you.
-                </p>
-                {canUse.length > 0 && (
+            ) : (
+              <>
+                <div className="flex items-center justify-between border-b border-line px-5 py-3 text-xs font-semibold uppercase tracking-wide text-ink-soft">
+                  <span>1 unit of</span>
+                  <span>equals, in BTN</span>
+                </div>
+
+                <ul className="divide-y divide-line">
+                  <li className="flex items-center gap-3 px-5 py-3 text-sm text-ink-soft">
+                    <span className="w-24 font-mono font-semibold">BTN</span>
+                    <span className="flex-1 text-right">1 (always)</span>
+                    <span className="size-9" aria-hidden="true" />
+                  </li>
+                  {rows.map((r) => (
+                    <li
+                      key={r.key}
+                      className="flex items-center gap-3 px-5 py-2.5"
+                    >
+                      <input
+                        aria-label="Currency code"
+                        value={r.currency}
+                        onChange={(e) =>
+                          update(r.key, {
+                            currency: e.target.value.toUpperCase(),
+                          })
+                        }
+                        maxLength={3}
+                        placeholder="USD"
+                        className={`${sizedInputCls} w-24 shrink-0 font-mono font-semibold uppercase`}
+                      />
+                      <span className="text-sm text-ink-soft">=</span>
+                      <input
+                        aria-label={`BTN per 1 ${r.currency || "unit"}`}
+                        inputMode="decimal"
+                        value={r.btnPerUnit}
+                        onChange={(e) => {
+                          // Digits and one decimal point only (85, 85.25).
+                          const v = e.target.value.replace(/[^\d.]/g, "");
+                          if (/^\d*\.?\d*$/.test(v))
+                            update(r.key, { btnPerUnit: v });
+                        }}
+                        placeholder="e.g. 85"
+                        className={`${inputCls} min-w-0 flex-1 text-right font-semibold tabular-nums`}
+                      />
+                      <span className="text-sm font-semibold text-ink-soft">
+                        BTN
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setRows((rs) => rs.filter((x) => x.key !== r.key))
+                        }
+                        aria-label={`Remove ${r.currency || "row"}`}
+                        className="grid size-9 shrink-0 place-items-center rounded-lg text-ink-soft hover:bg-red-50 hover:text-red-600"
+                      >
+                        <Trash2 size={15} />
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+
+                <div className="flex flex-col gap-3 border-t border-line px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
                   <button
                     type="button"
-                    onClick={applyAllLive}
-                    className="inline-flex h-8 shrink-0 items-center rounded-full bg-white px-3.5 text-sm font-semibold text-ink ring-1 ring-inset ring-line hover:ring-ink/40"
+                    onClick={() =>
+                      setRows((rs) => [
+                        ...rs,
+                        { key: key(), currency: "", btnPerUnit: "" },
+                      ])
+                    }
+                    className="inline-flex h-9 items-center gap-1.5 self-start rounded-full px-4 text-sm font-semibold text-ink ring-1 ring-inset ring-line hover:ring-ink/40"
                   >
-                    Use all
+                    <Plus size={15} /> Add currency
                   </button>
-                )}
-              </div>
-            )}
-            <div className="flex items-center justify-between border-b border-line px-5 py-3 text-xs font-semibold uppercase tracking-wide text-ink-soft">
-              <span>1 unit of</span>
-              <span>equals, in BTN</span>
-            </div>
-
-            <ul className="divide-y divide-line">
-              <li className="flex items-center gap-3 px-5 py-3 text-sm text-ink-soft">
-                <span className="w-24 font-mono font-semibold">BTN</span>
-                <span className="flex-1 text-right">1 (always)</span>
-                <span className="size-9" aria-hidden="true" />
-              </li>
-              {rows.map((r) => (
-                <li key={r.key} className="px-5 py-2.5">
                   <div className="flex items-center gap-3">
-                    <input
-                      aria-label="Currency code"
-                      value={r.currency}
-                      onChange={(e) =>
-                        update(r.key, {
-                          currency: e.target.value.toUpperCase(),
-                        })
-                      }
-                      maxLength={3}
-                      placeholder="USD"
-                      className={`${sizedInputCls} w-24 shrink-0 font-mono font-semibold uppercase`}
-                    />
-                    <span className="text-sm text-ink-soft">=</span>
-                    <input
-                      aria-label={`BTN per 1 ${r.currency || "unit"}`}
-                      inputMode="decimal"
-                      value={r.btnPerUnit}
-                      onChange={(e) => {
-                        // Digits and one decimal point only (85, 85.25).
-                        const v = e.target.value.replace(/[^\d.]/g, "");
-                        if (/^\d*\.?\d*$/.test(v))
-                          update(r.key, { btnPerUnit: v });
-                      }}
-                      placeholder="e.g. 85"
-                      className={`${inputCls} min-w-0 flex-1 text-right font-semibold tabular-nums`}
-                    />
-                    <span className="text-sm font-semibold text-ink-soft">
-                      BTN
-                    </span>
+                    {saved && !dirty && (
+                      <span className="text-sm text-lagoon-deep">Saved</span>
+                    )}
                     <button
                       type="button"
-                      onClick={() =>
-                        setRows((rs) => rs.filter((x) => x.key !== r.key))
-                      }
-                      aria-label={`Remove ${r.currency || "row"}`}
-                      className="grid size-9 shrink-0 place-items-center rounded-lg text-ink-soft hover:bg-red-50 hover:text-red-600"
+                      onClick={onSave}
+                      disabled={save.isPending || (!dirty && base.length > 0)}
+                      className="inline-flex h-10 items-center gap-2 rounded-full bg-ink px-5 text-sm font-semibold text-white transition-colors hover:bg-lagoon-deep disabled:opacity-50"
                     >
-                      <Trash2 size={15} />
+                      {save.isPending && (
+                        <Loader2 size={15} className="animate-spin" />
+                      )}
+                      Save rates
                     </button>
                   </div>
-                  <LiveHint
-                    currency={r.currency.trim().toUpperCase()}
-                    value={r.btnPerUnit}
-                    live={liveRates}
-                    onUse={(v) => update(r.key, { btnPerUnit: liveText(v) })}
-                  />
-                </li>
-              ))}
-            </ul>
+                </div>
 
-            <div className="flex flex-col gap-3 border-t border-line px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
-              <button
-                type="button"
-                onClick={() =>
-                  setRows((rs) => [
-                    ...rs,
-                    { key: key(), currency: "", btnPerUnit: "" },
-                  ])
-                }
-                className="inline-flex h-9 items-center gap-1.5 self-start rounded-full px-4 text-sm font-semibold text-ink ring-1 ring-inset ring-line hover:ring-ink/40"
-              >
-                <Plus size={15} /> Add currency
-              </button>
-              <div className="flex items-center gap-3">
-                {saved && !dirty && (
-                  <span className="text-sm text-lagoon-deep">Saved</span>
+                {(rowError || save.error) && (
+                  <p
+                    role="alert"
+                    className="mx-5 mb-4 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700"
+                  >
+                    {rowError ?? save.error?.message}
+                  </p>
                 )}
-                <button
-                  type="button"
-                  onClick={onSave}
-                  disabled={save.isPending || (!dirty && base.length > 0)}
-                  className="inline-flex h-10 items-center gap-2 rounded-full bg-ink px-5 text-sm font-semibold text-white transition-colors hover:bg-lagoon-deep disabled:opacity-50"
-                >
-                  {save.isPending && (
-                    <Loader2 size={15} className="animate-spin" />
-                  )}
-                  Save rates
-                </button>
-              </div>
-            </div>
-
-            {(rowError || save.error) && (
-              <p
-                role="alert"
-                className="mx-5 mb-4 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700"
-              >
-                {rowError ?? save.error?.message}
-              </p>
+              </>
             )}
-          </>
-        )}
-      </div>
+          </div>
 
-      <p className="mt-4 text-xs text-ink-soft">
-        Example: with 1 USD = 85 BTN, a room costing Nu. 7,500 is $88.24 on a
-        USD booking.
-      </p>
-      {live.data && (
-        <p className="mt-1 text-xs text-ink-soft">
-          Today&apos;s rates are mid-market rates.{" "}
-          <a
-            href={live.data.source.url}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="underline underline-offset-2 hover:text-ink"
-          >
-            Rates By {live.data.source.name}
-          </a>
-          . BTN follows INR 1:1.
-        </p>
+          <p className="mt-4 text-xs text-ink-soft">
+            Example: with 1 USD = 85 BTN, a room costing Nu. 7,500 is $88.24 on
+            a USD booking. Bookings keep the rate they were priced at, so
+            changing a rate here never changes an existing quote.
+          </p>
+        </>
       )}
     </div>
   );
 }
 
-/** Under a row: today's market rate, and a button to use it. */
-function LiveHint({
-  currency,
-  value,
-  live,
-  onUse,
-}: {
-  currency: string;
-  value: string;
-  live: Record<string, string> | undefined;
-  onUse: (v: string) => void;
-}) {
-  if (!live || !currency) return null;
-  const today = live[currency];
-  if (!today)
-    return (
-      <p className="mt-1.5 pl-[7.25rem] text-xs text-ink-soft">
-        No market rate for {currency}.
-      </p>
-    );
-  const same = value.trim() !== "" && sameRate(value, today);
+const MODES: { value: RateMode; label: string; description: string }[] = [
+  {
+    value: "manual",
+    label: "Manual rates",
+    description:
+      "Your own rates, for example your bank's. Prices are worked out when a line is added and don't move.",
+  },
+  {
+    value: "live",
+    label: "Live rates",
+    description:
+      "Each day's market rate. Bookings follow it until the quote is sent, then the rate is locked on the booking.",
+  },
+];
+
+/** Manual or live: one or the other, never both. */
+function ModePicker({ mode }: { mode: RateMode | undefined }) {
+  const setMode = useSetRateMode();
+  const [pending, setPending] = useState<RateMode | null>(null);
+  const shown = pending ?? mode;
+
+  function choose(next: RateMode) {
+    if (next === mode || setMode.isPending) return;
+    setPending(next);
+    setMode.mutate(next, { onSettled: () => setPending(null) });
+  }
+
   return (
-    <p className="mt-1.5 flex flex-wrap items-center gap-x-2 pl-[7.25rem] text-xs text-ink-soft">
-      <span>
-        Today: 1 {currency} ={" "}
-        <span className="font-semibold tabular-nums text-ink">
-          {liveText(today)}
-        </span>{" "}
-        BTN
-      </span>
-      {same ? (
-        <span>· matches yours</span>
+    <fieldset className="mb-5">
+      <legend className="mb-2 text-sm font-semibold text-ink">
+        Which rates to use
+      </legend>
+      <div className="grid gap-2 sm:grid-cols-2">
+        {MODES.map((m) => {
+          const on = shown === m.value;
+          return (
+            <label
+              key={m.value}
+              className={`flex cursor-pointer gap-3 rounded-2xl border bg-white p-4 transition-colors ${
+                on
+                  ? "border-lagoon-deep ring-1 ring-lagoon-deep"
+                  : "border-line hover:border-ink/30"
+              } ${!mode ? "opacity-60" : ""}`}
+            >
+              <input
+                type="radio"
+                name="rate-mode"
+                value={m.value}
+                checked={on}
+                disabled={!mode || setMode.isPending}
+                onChange={() => choose(m.value)}
+                className="mt-0.5 size-4 shrink-0 accent-lagoon-deep"
+              />
+              <span>
+                <span className="flex items-center gap-2 text-sm font-semibold text-ink">
+                  {m.label}
+                  {pending === m.value && (
+                    <Loader2 size={13} className="animate-spin text-ink-soft" />
+                  )}
+                </span>
+                <span className="mt-0.5 block text-xs text-ink-soft">
+                  {m.description}
+                </span>
+              </span>
+            </label>
+          );
+        })}
+      </div>
+      {setMode.error ? (
+        <p role="alert" className="mt-2 text-sm text-red-700">
+          {setMode.error.message}
+        </p>
       ) : (
-        <button
-          type="button"
-          onClick={() => onUse(today)}
-          className="font-semibold text-lagoon-deep underline-offset-2 hover:underline"
-        >
-          Use this
-        </button>
+        setMode.isSuccess && (
+          <p className="mt-2 text-sm text-lagoon-deep">
+            {mode === "live"
+              ? "Switched to live rates. Open inquiries now use today's rates; quoted and confirmed bookings keep theirs."
+              : "Switched to manual rates. Open inquiries now use your rates below; locked bookings keep theirs."}
+          </p>
+        )
       )}
-    </p>
+    </fieldset>
+  );
+}
+
+/** Shown first; the agency's own currencies are added to these. */
+const COMMON = ["USD", "EUR", "GBP", "INR", "AUD", "SGD", "JPY", "THB", "CNY"];
+
+/** Live mode: today's market rates, read-only. */
+function LiveRatesCard({ manualCurrencies }: { manualCurrencies: string[] }) {
+  const { data: live, isPending, error } = useLiveRates(true);
+  const currencies = [...new Set([...COMMON, ...manualCurrencies])];
+
+  return (
+    <>
+      <div className="rounded-2xl border border-line bg-white">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-5 py-3">
+          <span className="text-xs font-semibold uppercase tracking-wide text-ink-soft">
+            Today&apos;s market rates
+          </span>
+          {live && (
+            <span className="text-xs text-ink-soft">
+              Rates from{" "}
+              {new Date(`${live.date}T00:00:00Z`).toLocaleDateString("en-GB", {
+                day: "numeric",
+                month: "short",
+                year: "numeric",
+                timeZone: "UTC",
+              })}
+              , updated daily
+            </span>
+          )}
+        </div>
+        {isPending ? (
+          <div className="space-y-3 p-5">
+            {[0, 1, 2].map((i) => (
+              <div key={i} className="h-8 animate-pulse rounded-lg bg-mist" />
+            ))}
+          </div>
+        ) : error || !live ? (
+          <p role="alert" className="p-5 text-sm text-red-700">
+            {error?.message ??
+              "Today's rates aren't available yet. Try again in a few minutes."}
+          </p>
+        ) : (
+          <ul className="divide-y divide-line">
+            <li className="flex items-center justify-between px-5 py-3 text-sm text-ink-soft">
+              <span className="font-mono font-semibold">BTN</span>
+              <span>1 (always)</span>
+            </li>
+            {currencies.map((c) => (
+              <li
+                key={c}
+                className="flex items-center justify-between px-5 py-3 text-sm"
+              >
+                <span className="font-mono font-semibold text-ink">1 {c}</span>
+                <span className="tabular-nums text-ink">
+                  {live.btnPerUnit[c] ? (
+                    <>
+                      <span className="font-semibold">
+                        {String(Number(live.btnPerUnit[c]))}
+                      </span>{" "}
+                      <span className="text-ink-soft">BTN</span>
+                    </>
+                  ) : (
+                    <span className="text-ink-soft">No market rate</span>
+                  )}
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+      <p className="mt-4 text-xs text-ink-soft">
+        Mid-market rates; your bank&apos;s rate may differ a little. BTN follows
+        INR 1:1. Other currencies convert at their market rate too.{" "}
+        {live && (
+          <a
+            href={live.source.url}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="underline underline-offset-2 hover:text-ink"
+          >
+            Rates By {live.source.name}
+          </a>
+        )}
+      </p>
+    </>
   );
 }

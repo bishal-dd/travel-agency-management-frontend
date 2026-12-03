@@ -80,6 +80,13 @@ export interface DayTotals {
 
 /** GET /bookings/:id */
 export interface BookingDetail {
+  /** Exchange rates: the agency's mode; on live rates, when this booking's rates were locked. */
+  rates?: {
+    mode: "manual" | "live";
+    lockedAt: string | null;
+    /** The market rates' date, e.g. "2026-12-03". */
+    lockedDate: string | null;
+  };
   id: string;
   organizationId: string;
   reference: string;

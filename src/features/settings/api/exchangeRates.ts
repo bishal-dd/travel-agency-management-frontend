@@ -2,6 +2,8 @@ import type {
   ExchangeRateInput,
   ExchangeRatesResponse,
   LiveRatesResponse,
+  RateMode,
+  RateModeResponse,
 } from "../types/exchangeRate";
 
 const BACKEND_URL = process.env.NEXT_PUBLIC_BACKEND_URL;
@@ -43,4 +45,23 @@ export async function getLiveRates(): Promise<LiveRatesResponse> {
     credentials: "include",
   });
   return handleResponse<LiveRatesResponse>(res);
+}
+
+// GET /exchange-rates/mode
+export async function getRateMode(): Promise<RateModeResponse> {
+  const res = await fetch(`${BACKEND_URL}/exchange-rates/mode`, {
+    credentials: "include",
+  });
+  return handleResponse<RateModeResponse>(res);
+}
+
+// PUT /exchange-rates/mode  (re-prices open inquiries)
+export async function setRateMode(mode: RateMode): Promise<RateModeResponse> {
+  const res = await fetch(`${BACKEND_URL}/exchange-rates/mode`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    credentials: "include",
+    body: JSON.stringify({ mode }),
+  });
+  return handleResponse<RateModeResponse>(res);
 }
