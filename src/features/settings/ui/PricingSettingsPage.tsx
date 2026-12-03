@@ -17,6 +17,7 @@ import {
 } from "../seasons";
 import { inputCls } from "../../shared/components/FormBits";
 import { TagInput } from "../../shared/components/TagInput";
+import { SeasonsSection } from "./SeasonsSection";
 import {
   usePricingSettings,
   useUpdatePricingSettings,
@@ -555,7 +556,7 @@ export function PricingSettingsPage() {
         <Card
           icon={CalendarRange}
           title="Hotel seasons"
-          description="Pick the high season months. Rooms with a low season rate use it in the other months, night by night."
+          description="Pick the high season months; the rest are low season. Add your own seasons for festivals. Rooms are priced night by night."
         >
           <div>
             <div
@@ -605,6 +606,7 @@ export function PricingSettingsPage() {
               </div>
             </dl>
           </div>
+          <SeasonsSection highSeasonMonths={form.highSeasonMonths} />
         </Card>
 
         {/* Exempt */}

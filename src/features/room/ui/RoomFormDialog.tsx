@@ -8,6 +8,7 @@ import type { CreateRoomPayload, Room, UpdateRoomPayload } from "../types/room";
 import { Modal } from "../../hotel/ui/Modal";
 import { usePricingSettings } from "../../settings/hooks/usePricingSettings";
 import { describeMonths } from "../../settings/seasons";
+import { useSeasons } from "../../settings/hooks/useSeasons";
 
 const ROOM_TYPES = [
   "Single",
@@ -32,6 +33,8 @@ type FormState = {
   /** Low season rate; "" = same as high season. */
   lowPrice: string;
   lowCost: string;
+  /** The agency's own seasons, by season id; "" = that night's High / Low. */
+  seasonPrices: Record<string, { price: string; cost: string }>;
   rateCurrency: string;
   status: "active" | "inactive";
 };
@@ -56,6 +59,7 @@ const empty: FormState = {
   rateCost: "",
   lowPrice: "",
   lowCost: "",
+  seasonPrices: {},
   rateCurrency: "BTN",
   status: "active",
 };
@@ -72,12 +76,19 @@ function fromRoom(r: Room): FormState {
     rateCost: moneyText(r.rateCost),
     lowPrice: moneyText(r.lowPrice),
     lowCost: moneyText(r.lowCost),
+    seasonPrices: Object.fromEntries(
+      (r.seasonRates ?? []).map((x) => [
+        x.seasonId,
+        { price: moneyText(x.price), cost: moneyText(x.cost) },
+      ]),
+    ),
     rateCurrency: r.rateCurrency ?? "BTN",
     status: r.status,
   };
 }
 
-type Errors = Partial<Record<keyof FormState, string>>;
+/** Field errors; season inputs use "season:<id>:price" / ":cost". */
+type Errors = Partial<Record<keyof FormState | `season:${string}`, string>>;
 
 function validate(f: FormState): Errors {
   const e: Errors = {};
@@ -97,6 +108,12 @@ function validate(f: FormState): Errors {
     e.lowPrice = "Enter an amount like 100 or 8500.";
   if (f.lowCost.trim() && !isMoney(f.lowCost))
     e.lowCost = "Enter an amount like 70 or 6000.";
+  for (const [id, v] of Object.entries(f.seasonPrices)) {
+    if (v.price.trim() && !isMoney(v.price))
+      e[`season:${id}:price`] = "Enter an amount like 150.";
+    if (v.cost.trim() && !isMoney(v.cost))
+      e[`season:${id}:cost`] = "Enter an amount like 110.";
+  }
   return e;
 }
 
@@ -206,6 +223,9 @@ export function RoomFormDialog({ open, onClose, hotelId, room }: Props) {
   const [form, setForm] = useState<FormState>(empty);
   const { data: pricing } = usePricingSettings();
   const highMonths = pricing ? describeMonths(pricing.highSeasonMonths) : null;
+  // Each of the agency's own seasons gets a price row.
+  const { data: allSeasons } = useSeasons();
+  const ownSeasons = allSeasons ?? [];
   const [errors, setErrors] = useState<Errors>({});
 
   // Fresh form + cleared server errors each time it opens.
@@ -223,11 +243,35 @@ export function RoomFormDialog({ open, onClose, hotelId, room }: Props) {
     if (errors[key]) setErrors((x) => ({ ...x, [key]: undefined }));
   }
 
+  function setSeasonPrice(id: string, key: "price" | "cost", value: string) {
+    setForm((f) => ({
+      ...f,
+      seasonPrices: {
+        ...f.seasonPrices,
+        [id]: {
+          ...(f.seasonPrices[id] ?? { price: "", cost: "" }),
+          [key]: value,
+        },
+      },
+    }));
+    const k = `season:${id}:${key}` as const;
+    if (errors[k]) setErrors((x) => ({ ...x, [k]: undefined }));
+  }
+
   function onSubmit(e: React.FormEvent) {
     e.preventDefault();
     const found = validate(form);
     setErrors(found);
     if (Object.keys(found).length) return;
+
+    const money = (v: string) => (v.trim() ? v.trim().replace(/,/g, "") : null);
+    const seasonRates = Object.entries(form.seasonPrices)
+      .map(([seasonId, v]) => ({
+        seasonId,
+        price: money(v.price),
+        cost: money(v.cost),
+      }))
+      .filter((r) => r.price || r.cost);
 
     const base = {
       name: form.name.trim(),
@@ -248,11 +292,14 @@ export function RoomFormDialog({ open, onClose, hotelId, room }: Props) {
       lowCost: form.lowCost.trim()
         ? form.lowCost.trim().replace(/,/g, "")
         : null,
+      // All season prices; ended seasons (not shown) keep what they had.
+      seasonRates: seasonRates,
       rateCurrency:
         form.ratePrice.trim() ||
         form.rateCost.trim() ||
         form.lowPrice.trim() ||
-        form.lowCost.trim()
+        form.lowCost.trim() ||
+        seasonRates.length
           ? form.rateCurrency
           : null,
       status: form.status,
@@ -456,7 +503,7 @@ export function RoomFormDialog({ open, onClose, hotelId, room }: Props) {
             <div
               role="table"
               aria-label="Rates per room per night"
-              className="grid grid-cols-[5.5rem_1fr_1fr] items-start gap-x-3 gap-y-2 sm:grid-cols-[7rem_1fr_1fr]"
+              className="grid grid-cols-[6.5rem_1fr_1fr] items-start gap-x-3 gap-y-2 sm:grid-cols-[9.5rem_1fr_1fr]"
             >
               <span role="columnheader">
                 <span className="sr-only">Season</span>
@@ -517,7 +564,57 @@ export function RoomFormDialog({ open, onClose, hotelId, room }: Props) {
                   </div>
                 </div>
               ))}
+
+              {ownSeasons.map((season) => {
+                const v = form.seasonPrices[season.id] ?? {
+                  price: "",
+                  cost: "",
+                };
+                return (
+                  <div key={season.id} role="row" className="contents">
+                    <span role="rowheader" className="min-w-0 py-1 text-sm">
+                      <span
+                        className="block truncate font-medium text-ink"
+                        title={season.name}
+                      >
+                        {season.name}
+                      </span>
+                      <span className="block truncate text-[11px] text-ink-soft">
+                        {describeMonths(season.months)}
+                      </span>
+                    </span>
+                    {(["price", "cost"] as const).map((key) => {
+                      const err = errors[`season:${season.id}:${key}`];
+                      return (
+                        <div role="cell" key={key}>
+                          <input
+                            inputMode="decimal"
+                            value={v[key]}
+                            onChange={(e) =>
+                              setSeasonPrice(season.id, key, e.target.value)
+                            }
+                            aria-invalid={!!err}
+                            aria-label={`${season.name} ${key} per night`}
+                            placeholder="High / Low"
+                            className={`${inputCls} text-right tabular-nums ${key === "price" ? "font-semibold" : ""}`}
+                          />
+                          {err && (
+                            <span className="mt-1 block text-xs text-red-600">
+                              {err}
+                            </span>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                );
+              })}
             </div>
+            {ownSeasons.length > 0 && (
+              <p className="text-xs text-ink-soft">
+                Empty season prices use that night&apos;s High or Low price.
+              </p>
+            )}
           </div>
         </div>
 

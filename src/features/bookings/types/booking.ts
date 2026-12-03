@@ -260,7 +260,10 @@ export interface DefaultPriceParams {
 
 /** A run of nights in one season, with that season's rate (booking currency). */
 export interface SeasonStretch {
-  season: "high" | "low";
+  /** "high", "low" or one of the agency's own seasons (its id). */
+  season: string;
+  /** "high season", "low season" or the season's name. */
+  label: string;
   checkIn: string;
   checkOut: string;
   nights: number;

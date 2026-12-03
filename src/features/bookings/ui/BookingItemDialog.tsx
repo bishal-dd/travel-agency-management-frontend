@@ -835,8 +835,8 @@ export function BookingItemDialog({
                     <ul className="mt-1 space-y-0.5">
                       {auto!.seasons.map((st) => (
                         <li key={st.checkIn} className="tabular-nums">
-                          {st.nights} night{st.nights === 1 ? "" : "s"}{" "}
-                          {st.season} season
+                          {st.nights} night{st.nights === 1 ? "" : "s"},{" "}
+                          {st.label}
                           {st.unitPrice && (
                             <>
                               {" at "}

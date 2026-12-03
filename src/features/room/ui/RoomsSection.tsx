@@ -11,6 +11,7 @@ import {
   User,
 } from "lucide-react";
 import { useRooms } from "../hooks/useRooms";
+import { useSeasons } from "../../settings/hooks/useSeasons";
 import type { Room } from "../types/room";
 import { DeleteRoomDialog } from "./DeleteRoomDialog";
 import { RoomFormDialog } from "./RoomFormDialog";
@@ -39,7 +40,9 @@ function RateLine({
   price,
   cost,
   currency,
+  emptyText = "No price",
 }: {
+  emptyText?: string;
   label?: string;
   price: string | null;
   cost: string | null;
@@ -56,7 +59,7 @@ function RateLine({
           <span className="text-ink-soft"> / night</span>
         </>
       ) : (
-        <span className="text-ink-soft">No price</span>
+        <span className="text-ink-soft">{emptyText}</span>
       )}
       {cost && (
         <span className="text-xs tabular-nums text-ink-soft">
@@ -68,10 +71,15 @@ function RateLine({
   );
 }
 
-/** The room's rate(s); both seasons when it has a low season rate. */
+/** The room's rate(s): High and Low, plus the agency's own seasons it's priced for. */
 function RoomRate({ room }: { room: Room }) {
   const currency = room.rateCurrency ?? "BTN";
-  const seasonal = !!(room.lowPrice || room.lowCost);
+  const { data: seasons } = useSeasons();
+  const own = (room.seasonRates ?? [])
+    .map((r) => ({ ...r, season: seasons?.find((x) => x.id === r.seasonId) }))
+    .filter((r) => r.season)
+    .sort((a, b) => a.season!.months[0]! - b.season!.months[0]!);
+  const seasonal = !!(room.lowPrice || room.lowCost) || own.length > 0;
   if (!room.ratePrice && !room.rateCost && !seasonal) {
     return (
       <p className="mt-3 text-xs text-ink-soft">
@@ -103,6 +111,16 @@ function RoomRate({ room }: { room: Room }) {
         cost={room.lowCost ?? room.rateCost}
         currency={currency}
       />
+      {own.map((r) => (
+        <RateLine
+          key={r.seasonId}
+          label={r.season!.name}
+          price={r.price}
+          cost={r.cost}
+          currency={currency}
+          emptyText="Price as High / Low"
+        />
+      ))}
     </div>
   );
 }
