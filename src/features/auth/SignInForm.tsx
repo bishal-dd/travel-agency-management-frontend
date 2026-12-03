@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Checkbox, Field, SubmitButton, isEmail } from "./fields";
 import { authClient } from "@/src/lib/auth-client";
+import { ADMIN_HOME, isSuperAdmin } from "@/src/lib/superAdmin";
 import { safeCallbackUrl, withCallbackUrl } from "@/src/lib/redirect";
 
 const ROUTES = {
@@ -52,6 +53,21 @@ function useCallbackUrl() {
   };
 }
 
+/**
+ * Where to go after signing in. Super admins always go to the admin dashboard,
+ * even if they also belong to an agency (unless a link sent them somewhere
+ * specific, like an invitation).
+ */
+async function homeFor(redirectTo: string, hasCallback: boolean) {
+  if (hasCallback) return redirectTo;
+  try {
+    const { data } = await authClient.getSession();
+    return isSuperAdmin(data?.user) ? ADMIN_HOME : redirectTo;
+  } catch {
+    return redirectTo;
+  }
+}
+
 export function SignInForm() {
   const router = useRouter();
   const { callbackURL, redirectTo, isInvitation, prefilledEmail } =
@@ -97,7 +113,7 @@ export function SignInForm() {
       }
 
       setStatus("redirecting");
-      router.replace(redirectTo);
+      router.replace(await homeFor(redirectTo, !!callbackURL));
       router.refresh();
     } catch {
       setFormError("Unable to connect to the server. Please try again.");

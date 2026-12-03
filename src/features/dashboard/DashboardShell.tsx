@@ -15,6 +15,7 @@ import { DashboardTopbar } from "./DashboardTopbar";
 import { DashboardProvider } from "./DashboardContext";
 import { useAgencyDashboard } from "./useAgencyDashboard";
 import { CenteredState, Loading } from "./parts";
+import { ADMIN_HOME, isSuperAdmin } from "@/src/lib/superAdmin";
 import { ReadOnlyNotice, TrialBanner } from "../billing/ui/TrialBanner";
 
 /**
@@ -42,6 +43,12 @@ export function DashboardShell({ children }: { children: ReactNode }) {
     if (signedOut && !d.isSigningOut) window.location.replace("/sign-in");
   }, [signedOut, d.isSigningOut]);
 
+  // Super admins use the admin dashboard, never an agency dashboard.
+  const isAdmin = isReady && isSuperAdmin(d.session?.user);
+  useEffect(() => {
+    if (isAdmin) window.location.replace(ADMIN_HOME);
+  }, [isAdmin]);
+
   // While the drawer is open: lock page scroll, close on Escape.
   useEffect(() => {
     if (!menuOpen) return;
@@ -62,15 +69,17 @@ export function DashboardShell({ children }: { children: ReactNode }) {
         <CloseOnNavigate onNavigate={closeMenu} />
       </Suspense>
 
-      {d.isSessionPending || d.isSigningOut || signedOut ? (
+      {d.isSessionPending || d.isSigningOut || signedOut || isAdmin ? (
         <CenteredState>
           <div className="flex justify-center">
             <Loading>
-              {d.isSigningOut
-                ? "Signing out…"
-                : signedOut
-                  ? "Taking you to sign in…"
-                  : "Loading session..."}
+              {isAdmin
+                ? "Opening the admin dashboard…"
+                : d.isSigningOut
+                  ? "Signing out…"
+                  : signedOut
+                    ? "Taking you to sign in…"
+                    : "Loading session..."}
             </Loading>
           </div>
         </CenteredState>
@@ -96,7 +105,7 @@ export function DashboardShell({ children }: { children: ReactNode }) {
         ("segment was dropped") if the layout ever omits them. The shell is
         just hidden until the session is ready.
       */}
-      <div hidden={!isReady} className="min-h-dvh bg-paper">
+      <div hidden={!isReady || isAdmin} className="min-h-dvh bg-paper">
         {/* Full-width bar across the top, above the sidebar */}
         {isReady && (
           <DashboardTopbar d={d} onOpenMenu={() => setMenuOpen(true)} />
