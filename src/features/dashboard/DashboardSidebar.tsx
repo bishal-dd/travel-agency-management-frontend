@@ -16,7 +16,6 @@ import {
   LayoutDashboard,
   ListChecks,
   LogOut,
-  Package,
   Plane,
   Route,
   Ticket,
@@ -155,7 +154,7 @@ const nav: NavItem[] = [
 // Needs the permission that SAVES the setting: no point showing a form you can't save.
 const settingsNav: NavItem[] = [
   {
-    label: "Taxes & fees",
+    label: "Pricing",
     href: "/dashboard/settings/pricing",
     icon: Landmark,
     needs: { rate: ["update"] },

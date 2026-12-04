@@ -544,7 +544,7 @@ function BookingEditor({ booking }: { booking: BookingDetail }) {
   const { services } = useServices({ status: "active", limit: PICKER_LIMIT });
   const pickers: PlanPickers = { hotels, vehicles, drivers, guides, services };
 
-  const prices = useDayPlanPrices(booking.id, days);
+  const prices = useDayPlanPrices(booking.id, days, booking.startDate);
   const dayTotals = days.map((d) => sumLines(d.lines, prices));
   const hasLines = days.some((d) => d.lines.length > 0);
 

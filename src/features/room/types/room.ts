@@ -1,3 +1,10 @@
+/** A room's price for one of the agency's own seasons ("" / null = High or Low). */
+export interface RoomSeasonRate {
+  seasonId: string;
+  price: string | null;
+  cost: string | null;
+}
+
 export interface CreateRoomPayload {
   hotelId: string;
   name: string;
@@ -8,6 +15,10 @@ export interface CreateRoomPayload {
   totalRooms?: number;
   ratePrice?: string | null;
   rateCost?: string | null;
+  lowPrice?: string | null;
+  lowCost?: string | null;
+  /** Replaces the room's season prices when sent. */
+  seasonRates?: RoomSeasonRate[];
   rateCurrency?: string | null;
   status?: "active" | "inactive";
 }
@@ -23,6 +34,9 @@ export interface Room {
   totalRooms: number;
   ratePrice: string | null;
   rateCost: string | null;
+  lowPrice: string | null;
+  lowCost: string | null;
+  seasonRates?: RoomSeasonRate[];
   rateCurrency: string | null;
   status: "active" | "inactive";
   createdAt: string;
@@ -49,6 +63,10 @@ export interface UpdateRoomPayload {
   totalRooms?: number;
   ratePrice?: string | null;
   rateCost?: string | null;
+  lowPrice?: string | null;
+  lowCost?: string | null;
+  /** Replaces the room's season prices when sent. */
+  seasonRates?: RoomSeasonRate[];
   rateCurrency?: string | null;
   status?: "active" | "inactive";
 }

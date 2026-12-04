@@ -2,7 +2,7 @@
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { authClient } from "@/src/lib/auth-client";
-import { getBilling } from "../api/billing";
+import { getBilling, getBillingPayments } from "../api/billing";
 
 function useOrgId() {
   const { data } = authClient.useActiveOrganization();
@@ -25,4 +25,14 @@ export function useRefreshBilling() {
   const qc = useQueryClient();
   const orgId = useOrgId();
   return () => qc.invalidateQueries({ queryKey: ["billing", orgId] });
+}
+
+/** Payments the agency made to HMT (recorded by HMT when activating the plan). */
+export function useBillingPayments() {
+  const orgId = useOrgId();
+  return useQuery({
+    queryKey: ["billing", orgId, "payments"],
+    queryFn: getBillingPayments,
+    enabled: !!orgId,
+  });
 }

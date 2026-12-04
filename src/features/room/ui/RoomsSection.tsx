@@ -11,6 +11,7 @@ import {
   User,
 } from "lucide-react";
 import { useRooms } from "../hooks/useRooms";
+import { useSeasons } from "../../settings/hooks/useSeasons";
 import type { Room } from "../types/room";
 import { DeleteRoomDialog } from "./DeleteRoomDialog";
 import { RoomFormDialog } from "./RoomFormDialog";
@@ -33,35 +34,94 @@ function formatMoney(amount: string, currency: string) {
   }
 }
 
-/** Price per night, with the cost beside it; a quiet note when no rate is set. */
+/** One season's price per night, with the cost beside it. */
+function RateLine({
+  label,
+  price,
+  cost,
+  currency,
+  emptyText = "No price",
+}: {
+  emptyText?: string;
+  label?: string;
+  price: string | null;
+  cost: string | null;
+  currency: string;
+}) {
+  return (
+    <p className="text-sm">
+      {label && <span className="text-ink-soft">{label} </span>}
+      {price ? (
+        <>
+          <span className="font-semibold tabular-nums text-ink">
+            {formatMoney(price, currency)}
+          </span>
+          <span className="text-ink-soft"> / night</span>
+        </>
+      ) : (
+        <span className="text-ink-soft">{emptyText}</span>
+      )}
+      {cost && (
+        <span className="text-xs tabular-nums text-ink-soft">
+          {" "}
+          · cost {formatMoney(cost, currency)}
+        </span>
+      )}
+    </p>
+  );
+}
+
+/** The room's rate(s): High and Low, plus the agency's own seasons it's priced for. */
 function RoomRate({ room }: { room: Room }) {
   const currency = room.rateCurrency ?? "BTN";
-  if (!room.ratePrice && !room.rateCost) {
+  const { data: seasons } = useSeasons();
+  const own = (room.seasonRates ?? [])
+    .map((r) => ({ ...r, season: seasons?.find((x) => x.id === r.seasonId) }))
+    .filter((r) => r.season)
+    .sort((a, b) => a.season!.months[0]! - b.season!.months[0]!);
+  const seasonal = !!(room.lowPrice || room.lowCost) || own.length > 0;
+  if (!room.ratePrice && !room.rateCost && !seasonal) {
     return (
       <p className="mt-3 text-xs text-ink-soft">
         No rate set: priced by hand on bookings
       </p>
     );
   }
+  if (!seasonal)
+    return (
+      <div className="mt-3">
+        <RateLine
+          price={room.ratePrice}
+          cost={room.rateCost}
+          currency={currency}
+        />
+      </div>
+    );
   return (
-    <p className="mt-3 text-sm">
-      {room.ratePrice ? (
-        <>
-          <span className="font-semibold tabular-nums text-ink">
-            {formatMoney(room.ratePrice, currency)}
-          </span>
-          <span className="text-ink-soft"> / night</span>
-        </>
-      ) : (
-        <span className="text-ink-soft">No price</span>
-      )}
-      {room.rateCost && (
-        <span className="text-xs tabular-nums text-ink-soft">
-          {" "}
-          · cost {formatMoney(room.rateCost, currency)}
-        </span>
-      )}
-    </p>
+    <div className="mt-3 space-y-0.5">
+      <RateLine
+        label="High"
+        price={room.ratePrice}
+        cost={room.rateCost}
+        currency={currency}
+      />
+      <RateLine
+        label="Low"
+        price={room.lowPrice ?? room.ratePrice}
+        cost={room.lowCost ?? room.rateCost}
+        currency={currency}
+      />
+      {own.map((r) => (
+        <RateLine
+          key={r.seasonId}
+          label={r.season!.name}
+          price={r.price}
+          cost={r.cost}
+          currency={currency}
+          emptyText="Price as High / Low"
+        />
+      ))}
+    </div>
   );
 }
 

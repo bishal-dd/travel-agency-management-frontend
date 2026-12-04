@@ -80,6 +80,13 @@ export interface DayTotals {
 
 /** GET /bookings/:id */
 export interface BookingDetail {
+  /** Exchange rates: the agency's mode; on live rates, when this booking's rates were locked. */
+  rates?: {
+    mode: "manual" | "live";
+    lockedAt: string | null;
+    /** The market rates' date, e.g. "2026-12-03". */
+    lockedDate: string | null;
+  };
   id: string;
   organizationId: string;
   reference: string;
@@ -246,6 +253,22 @@ export interface DefaultPriceParams {
   vehicleId?: string;
   driverId?: string;
   guideId?: string;
+  /** Hotels: the stay, so the right season's rate is used. */
+  checkIn?: string;
+  checkOut?: string;
+}
+
+/** A run of nights in one season, with that season's rate (booking currency). */
+export interface SeasonStretch {
+  /** "high", "low" or one of the agency's own seasons (its id). */
+  season: string;
+  /** "high season", "low season" or the season's name. */
+  label: string;
+  checkIn: string;
+  checkOut: string;
+  nights: number;
+  unitPrice: string | null;
+  unitCost: string | null;
 }
 
 export interface DefaultPrice {
@@ -268,6 +291,11 @@ export interface DefaultPrice {
     amount: string; // in its own currency
     converted: string; // in the booking currency
   } | null;
+  /**
+   * Hotels with a low season rate, when dates were sent: the stay by season.
+   * Two entries = the stay crosses seasons (saved as one line per season).
+   */
+  seasons: SeasonStretch[] | null;
   /** Set when the agency has no exchange rate for this currency yet. */
   missingExchangeRate: string | null;
 }
