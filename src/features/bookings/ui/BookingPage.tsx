@@ -10,6 +10,7 @@ import {
   ArrowUp,
   BedDouble,
   Building2,
+  Eye,
   CalendarDays,
   Loader2,
   Lock,
@@ -63,6 +64,7 @@ import {
   tripLength,
 } from "./bookingUi";
 import { EditBookingDialog } from "./EditBookingDialog";
+import { BookingItineraryPreview } from "./BookingItineraryPreview";
 
 import { PricingSection } from "./PricingSection";
 import { DayPlan, type PlanPickers } from "./DayPlan";
@@ -526,6 +528,7 @@ function BookingEditor({ booking }: { booking: BookingDetail }) {
     index: number;
   } | null>(null);
   const [editOpen, setEditOpen] = useState(false);
+  const [previewOpen, setPreviewOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
@@ -710,6 +713,15 @@ function BookingEditor({ booking }: { booking: BookingDetail }) {
           </div>
 
           <div className="flex shrink-0 flex-wrap gap-2">
+            {days.length > 0 && (
+              <button
+                type="button"
+                onClick={() => setPreviewOpen(true)}
+                className="inline-flex h-9 items-center gap-1.5 rounded-full px-4 text-sm font-semibold text-ink ring-1 ring-inset ring-line hover:ring-ink/40"
+              >
+                <Eye size={15} aria-hidden="true" /> Preview
+              </button>
+            )}
             {!readOnly && (
               <button
                 type="button"
@@ -754,9 +766,9 @@ function BookingEditor({ booking }: { booking: BookingDetail }) {
             <h2 id="days-heading" className="text-lg font-bold text-ink">
               Itinerary
             </h2>
-            {!readOnly && days.length > 0 && (
+            {days.length > 0 && (
               <div className="flex flex-wrap gap-2">
-                {hasLines && (
+                {!readOnly && hasLines && (
                   <button
                     type="button"
                     onClick={refreshRates}
@@ -776,15 +788,17 @@ function BookingEditor({ booking }: { booking: BookingDetail }) {
                     Current rates
                   </button>
                 )}
-                <button
-                  type="button"
-                  onClick={() =>
-                    setEditingDay({ day: blankDay(), index: days.length })
-                  }
-                  className="inline-flex h-9 items-center gap-1.5 rounded-full px-4 text-sm font-semibold text-ink ring-1 ring-inset ring-line hover:ring-ink/40"
-                >
-                  <Plus size={15} /> Add day
-                </button>
+                {!readOnly && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setEditingDay({ day: blankDay(), index: days.length })
+                    }
+                    className="inline-flex h-9 items-center gap-1.5 rounded-full px-4 text-sm font-semibold text-ink ring-1 ring-inset ring-line hover:ring-ink/40"
+                  >
+                    <Plus size={15} /> Add day
+                  </button>
+                )}
               </div>
             )}
           </div>
@@ -1020,6 +1034,13 @@ function BookingEditor({ booking }: { booking: BookingDetail }) {
         withServices={false}
         onClose={() => setEditingDay(null)}
         onSave={saveDayFromDialog}
+      />
+
+      <BookingItineraryPreview
+        open={previewOpen}
+        onClose={() => setPreviewOpen(false)}
+        booking={booking}
+        days={days}
       />
 
       <EditBookingDialog
