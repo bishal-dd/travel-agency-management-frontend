@@ -1,11 +1,12 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import {
   BedDouble,
   Check,
   Download,
+  Loader2,
   MapPin,
   Sparkles,
   Utensils,
@@ -15,6 +16,7 @@ import { authClient } from "@/src/lib/auth-client";
 import { useItineraryById } from "../../itineraries/hooks/useItineraryById";
 import { useQuoteSettings } from "../../quotes/hooks/useQuotes";
 import { MEALS } from "../../itineraries/constants/itinerary";
+import { downloadItineraryPdf } from "../api/booking";
 import type { BookingDetail } from "../types/booking";
 import type { BookingDraftDay } from "./bookingEditorState";
 
@@ -64,24 +66,88 @@ function dayExtras(d: BookingDraftDay) {
   return out;
 }
 
+const hotelOf = (d: BookingDraftDay) =>
+  d.lines
+    .find((l) => l.type === "hotel")
+    ?.saved?.description?.split(" · ")[0] ??
+  d.suggestedHotel?.name ??
+  "";
+
+/**
+ * Brief table rows, same rules as the backend PDF: "To" is where the day
+ * ends (the overnight place) and the next day starts from there.
+ */
+function briefRows(days: BookingDraftDay[]) {
+  let from = "Arrival";
+  return days.map((d, i) => {
+    const last = i === days.length - 1;
+    const destination = d.destination.trim();
+    const to = d.overnightLocation.trim() || (last ? "Departure" : destination);
+    const via =
+      destination && destination !== from && destination !== to
+        ? destination
+        : "";
+    const row = {
+      key: d.key,
+      from,
+      via,
+      to,
+      activity: d.title,
+      stay: hotelOf(d),
+    };
+    if (to && to !== "Departure") from = to;
+    return row;
+  });
+}
+
+type Format = "detailed" | "brief";
+const FORMATS: { value: Format; label: string }[] = [
+  { value: "detailed", label: "Detailed" },
+  { value: "brief", label: "Brief" },
+];
+
 /**
  * What the customer will read: the booking's itinerary with no prices. Built
- * from the days on screen so unsaved edits show too. "Download PDF" opens the
- * browser's print dialog (choose "Save as PDF"); only this page is printed.
+ * from the days on screen so unsaved edits show too. "Download PDF" gets the
+ * PDF from the backend, built from the saved booking.
  */
 export function BookingItineraryPreview({
   open,
   onClose,
   booking,
   days,
+  unsavedChanges,
 }: {
   open: boolean;
   onClose: () => void;
   booking: BookingDetail;
   days: BookingDraftDay[];
+  /** The PDF is built from the saved booking, so edits must be saved first. */
+  unsavedChanges: boolean;
 }) {
   const { data: org } = authClient.useActiveOrganization();
   const name = booking.itinerary?.name || booking.title;
+  const [format, setFormat] = useState<Format>("detailed");
+  const [downloading, setDownloading] = useState(false);
+  const [downloadError, setDownloadError] = useState<string | null>(null);
+
+  async function download() {
+    setDownloading(true);
+    setDownloadError(null);
+    try {
+      await downloadItineraryPdf(
+        booking.id,
+        `${`${booking.reference} ${name}${format === "brief" ? " brief" : ""}`.replace(/[^a-zA-Z0-9]+/g, "-").replace(/^-+|-+$/g, "")}.pdf`,
+        format,
+      );
+    } catch (e) {
+      setDownloadError(
+        e instanceof Error ? e.message : "Couldn't create the PDF",
+      );
+    } finally {
+      setDownloading(false);
+    }
+  }
   const { data: source } = useItineraryById(booking.itineraryId ?? "");
   const { data: settings } = useQuoteSettings();
   const inclusions = source?.inclusions ?? [];
@@ -132,16 +198,51 @@ export function BookingItineraryPreview({
         <div className="min-w-0">
           <p className="text-sm font-semibold text-ink">Preview</p>
           <p className="truncate text-xs text-ink-soft">
-            This is how the customer sees it. Prices are not shown.
+            {downloadError ? (
+              <span className="text-red-700">{downloadError}</span>
+            ) : unsavedChanges ? (
+              "Save your changes to include them in the PDF."
+            ) : (
+              "This is how the customer sees it. Prices are not shown."
+            )}
           </p>
         </div>
         <div className="flex shrink-0 items-center gap-2">
+          <div
+            role="radiogroup"
+            aria-label="Itinerary format"
+            className="grid grid-cols-2 gap-1 rounded-full bg-mist p-1"
+          >
+            {FORMATS.map((f) => (
+              <button
+                key={f.value}
+                type="button"
+                role="radio"
+                aria-checked={format === f.value}
+                onClick={() => setFormat(f.value)}
+                className={`h-7 rounded-full px-3 text-sm font-semibold transition-colors ${
+                  format === f.value
+                    ? "bg-white text-ink shadow-sm"
+                    : "text-ink-soft hover:text-ink"
+                }`}
+              >
+                {f.label}
+              </button>
+            ))}
+          </div>
           <button
             type="button"
-            onClick={() => window.print()}
-            className="inline-flex h-9 items-center gap-2 rounded-full bg-ink px-4 text-sm font-semibold text-white hover:bg-lagoon-deep"
+            onClick={download}
+            disabled={downloading || unsavedChanges}
+            title={unsavedChanges ? "Save the booking first" : undefined}
+            className="inline-flex h-9 items-center gap-2 rounded-full bg-ink px-4 text-sm font-semibold text-white hover:bg-lagoon-deep disabled:opacity-60"
           >
-            <Download size={15} aria-hidden="true" /> Download PDF
+            {downloading ? (
+              <Loader2 size={15} className="animate-spin" aria-hidden="true" />
+            ) : (
+              <Download size={15} aria-hidden="true" />
+            )}
+            {downloading ? "Preparing PDF…" : "Download PDF"}
           </button>
           <button
             type="button"
@@ -183,148 +284,205 @@ export function BookingItineraryPreview({
           )}
         </header>
 
-        <section aria-labelledby="itinerary-heading">
-          <h2
-            id="itinerary-heading"
-            className="mb-3 text-lg font-bold text-ink"
-          >
-            Your itinerary
-          </h2>
-          {days.length === 0 ? (
-            <p className="rounded-2xl border border-dashed border-line bg-white p-6 text-center text-sm text-ink-soft">
-              No days added yet.
-            </p>
-          ) : (
-            <ol className="space-y-3">
-              {days.map((d, i) => {
-                const meals = d.meals.map(mealLabel);
-                const extras = dayExtras(d);
-                const stay =
-                  d.suggestedHotel?.name ||
-                  (d.overnightLocation
-                    ? `Overnight in ${d.overnightLocation}`
-                    : "");
-                return (
-                  <li
-                    key={d.key}
-                    className="break-inside-avoid rounded-2xl border border-line bg-white p-5 sm:p-6 "
-                  >
-                    <p className="text-xs font-semibold uppercase tracking-wide text-lagoon-deep">
-                      Day {i + 1} · {dayLabel(booking.startDate, i)}
+        {format === "detailed" ? (
+          <>
+            <section aria-labelledby="itinerary-heading">
+              <h2
+                id="itinerary-heading"
+                className="mb-3 text-lg font-bold text-ink"
+              >
+                Your itinerary
+              </h2>
+              {days.length === 0 ? (
+                <p className="rounded-2xl border border-dashed border-line bg-white p-6 text-center text-sm text-ink-soft">
+                  No days added yet.
+                </p>
+              ) : (
+                <ol className="space-y-3">
+                  {days.map((d, i) => {
+                    const meals = d.meals.map(mealLabel);
+                    const extras = dayExtras(d);
+                    const stay =
+                      d.suggestedHotel?.name ||
+                      (d.overnightLocation
+                        ? `Overnight in ${d.overnightLocation}`
+                        : "");
+                    return (
+                      <li
+                        key={d.key}
+                        className="break-inside-avoid rounded-2xl border border-line bg-white p-5 sm:p-6 "
+                      >
+                        <p className="text-xs font-semibold uppercase tracking-wide text-lagoon-deep">
+                          Day {i + 1} · {dayLabel(booking.startDate, i)}
+                        </p>
+                        <h3 className="mt-0.5 font-bold text-ink">
+                          {d.title || "Untitled day"}
+                        </h3>
+                        {d.destination && (
+                          <p className="mt-0.5 flex items-center gap-1 text-sm text-ink-soft">
+                            <MapPin size={13} aria-hidden="true" />{" "}
+                            {d.destination}
+                          </p>
+                        )}
+                        {d.description && (
+                          <p className="mt-3 whitespace-pre-line text-sm leading-relaxed text-ink-soft">
+                            {d.description}
+                          </p>
+                        )}
+                        {d.activities.length > 0 && (
+                          <ul className="mt-3 space-y-1 text-sm text-ink">
+                            {d.activities.map((a) => (
+                              <li key={a} className="flex gap-2">
+                                <Sparkles
+                                  size={13}
+                                  className="mt-1 shrink-0 text-marigold"
+                                  aria-hidden="true"
+                                />
+                                {a}
+                              </li>
+                            ))}
+                          </ul>
+                        )}
+                        {(stay || meals.length > 0 || extras.length > 0) && (
+                          <div className="mt-4 flex flex-wrap gap-x-5 gap-y-1.5 border-t border-line pt-3 text-sm text-ink-soft">
+                            {stay && (
+                              <span className="inline-flex items-center gap-1.5">
+                                <BedDouble size={14} aria-hidden="true" />{" "}
+                                {stay}
+                              </span>
+                            )}
+                            {meals.length > 0 && (
+                              <span className="inline-flex items-center gap-1.5">
+                                <Utensils size={14} aria-hidden="true" />{" "}
+                                {meals.join(", ")}
+                              </span>
+                            )}
+                            {extras.map((x) => (
+                              <span
+                                key={x}
+                                className="inline-flex items-center gap-1.5"
+                              >
+                                <Check size={14} aria-hidden="true" /> {x}
+                              </span>
+                            ))}
+                          </div>
+                        )}
+                      </li>
+                    );
+                  })}
+                </ol>
+              )}
+            </section>
+
+            {(inclusions.length > 0 || exclusions.length > 0) && (
+              <section className="grid gap-4 break-inside-avoid sm:grid-cols-2">
+                {inclusions.length > 0 && (
+                  <div className="rounded-2xl border border-line bg-white p-5">
+                    <h2 className="font-bold text-ink">Included</h2>
+                    <ul className="mt-2 space-y-1.5 text-sm text-ink">
+                      {inclusions.map((x) => (
+                        <li key={x} className="flex gap-2">
+                          <Check
+                            size={14}
+                            className="mt-0.5 shrink-0 text-emerald-600"
+                            aria-hidden="true"
+                          />{" "}
+                          {x}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+                {exclusions.length > 0 && (
+                  <div className="rounded-2xl border border-line bg-white p-5">
+                    <h2 className="font-bold text-ink">Not included</h2>
+                    <ul className="mt-2 space-y-1.5 text-sm text-ink">
+                      {exclusions.map((x) => (
+                        <li key={x} className="flex gap-2">
+                          <X
+                            size={14}
+                            className="mt-0.5 shrink-0 text-ink-soft"
+                            aria-hidden="true"
+                          />{" "}
+                          {x}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+              </section>
+            )}
+
+            {(settings?.paymentTerms || settings?.cancellationPolicy) && (
+              <section className="space-y-4 break-inside-avoid rounded-2xl border border-line bg-white p-5 text-sm sm:p-6">
+                {settings.paymentTerms && (
+                  <div>
+                    <h2 className="font-bold text-ink">Payment terms</h2>
+                    <p className="mt-1 whitespace-pre-line leading-relaxed text-ink-soft">
+                      {settings.paymentTerms}
                     </p>
-                    <h3 className="mt-0.5 font-bold text-ink">
-                      {d.title || "Untitled day"}
-                    </h3>
-                    {d.destination && (
-                      <p className="mt-0.5 flex items-center gap-1 text-sm text-ink-soft">
-                        <MapPin size={13} aria-hidden="true" /> {d.destination}
-                      </p>
-                    )}
-                    {d.description && (
-                      <p className="mt-3 whitespace-pre-line text-sm leading-relaxed text-ink-soft">
-                        {d.description}
-                      </p>
-                    )}
-                    {d.activities.length > 0 && (
-                      <ul className="mt-3 space-y-1 text-sm text-ink">
-                        {d.activities.map((a) => (
-                          <li key={a} className="flex gap-2">
-                            <Sparkles
-                              size={13}
-                              className="mt-1 shrink-0 text-marigold"
-                              aria-hidden="true"
-                            />
-                            {a}
-                          </li>
-                        ))}
-                      </ul>
-                    )}
-                    {(stay || meals.length > 0 || extras.length > 0) && (
-                      <div className="mt-4 flex flex-wrap gap-x-5 gap-y-1.5 border-t border-line pt-3 text-sm text-ink-soft">
-                        {stay && (
-                          <span className="inline-flex items-center gap-1.5">
-                            <BedDouble size={14} aria-hidden="true" /> {stay}
-                          </span>
-                        )}
-                        {meals.length > 0 && (
-                          <span className="inline-flex items-center gap-1.5">
-                            <Utensils size={14} aria-hidden="true" />{" "}
-                            {meals.join(", ")}
-                          </span>
-                        )}
-                        {extras.map((x) => (
-                          <span
-                            key={x}
-                            className="inline-flex items-center gap-1.5"
-                          >
-                            <Check size={14} aria-hidden="true" /> {x}
-                          </span>
-                        ))}
-                      </div>
-                    )}
-                  </li>
-                );
-              })}
-            </ol>
-          )}
-        </section>
-
-        {(inclusions.length > 0 || exclusions.length > 0) && (
-          <section className="grid gap-4 break-inside-avoid sm:grid-cols-2">
-            {inclusions.length > 0 && (
-              <div className="rounded-2xl border border-line bg-white p-5">
-                <h2 className="font-bold text-ink">Included</h2>
-                <ul className="mt-2 space-y-1.5 text-sm text-ink">
-                  {inclusions.map((x) => (
-                    <li key={x} className="flex gap-2">
-                      <Check
-                        size={14}
-                        className="mt-0.5 shrink-0 text-emerald-600"
-                        aria-hidden="true"
-                      />{" "}
-                      {x}
-                    </li>
+                  </div>
+                )}
+                {settings.cancellationPolicy && (
+                  <div>
+                    <h2 className="font-bold text-ink">Cancellation policy</h2>
+                    <p className="mt-1 whitespace-pre-line leading-relaxed text-ink-soft">
+                      {settings.cancellationPolicy}
+                    </p>
+                  </div>
+                )}
+              </section>
+            )}
+          </>
+        ) : (
+          <section aria-label="Brief itinerary" className="overflow-x-auto">
+            {days.length === 0 ? (
+              <p className="rounded-2xl border border-dashed border-line bg-white p-6 text-center text-sm text-ink-soft">
+                No days added yet.
+              </p>
+            ) : (
+              <table className="w-full border-collapse bg-white text-left text-sm">
+                <thead>
+                  <tr className="bg-mist/70">
+                    {[
+                      "Day",
+                      "Date",
+                      "From",
+                      "Via",
+                      "To",
+                      "Activity",
+                      "Accommodation",
+                    ].map((h) => (
+                      <th
+                        key={h}
+                        scope="col"
+                        className="border border-line px-3 py-2 font-semibold text-ink"
+                      >
+                        {h}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {briefRows(days).map((r, i) => (
+                    <tr key={r.key} className="align-top text-ink">
+                      <td className="border border-line px-3 py-2 font-semibold">
+                        {i + 1}
+                      </td>
+                      <td className="whitespace-nowrap border border-line px-3 py-2">
+                        {dayLabel(booking.startDate, i)}
+                      </td>
+                      <td className="border border-line px-3 py-2">{r.from}</td>
+                      <td className="border border-line px-3 py-2">{r.via}</td>
+                      <td className="border border-line px-3 py-2">{r.to}</td>
+                      <td className="border border-line px-3 py-2">
+                        {r.activity}
+                      </td>
+                      <td className="border border-line px-3 py-2">{r.stay}</td>
+                    </tr>
                   ))}
-                </ul>
-              </div>
-            )}
-            {exclusions.length > 0 && (
-              <div className="rounded-2xl border border-line bg-white p-5">
-                <h2 className="font-bold text-ink">Not included</h2>
-                <ul className="mt-2 space-y-1.5 text-sm text-ink">
-                  {exclusions.map((x) => (
-                    <li key={x} className="flex gap-2">
-                      <X
-                        size={14}
-                        className="mt-0.5 shrink-0 text-ink-soft"
-                        aria-hidden="true"
-                      />{" "}
-                      {x}
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            )}
-          </section>
-        )}
-
-        {(settings?.paymentTerms || settings?.cancellationPolicy) && (
-          <section className="space-y-4 break-inside-avoid rounded-2xl border border-line bg-white p-5 text-sm sm:p-6">
-            {settings.paymentTerms && (
-              <div>
-                <h2 className="font-bold text-ink">Payment terms</h2>
-                <p className="mt-1 whitespace-pre-line leading-relaxed text-ink-soft">
-                  {settings.paymentTerms}
-                </p>
-              </div>
-            )}
-            {settings.cancellationPolicy && (
-              <div>
-                <h2 className="font-bold text-ink">Cancellation policy</h2>
-                <p className="mt-1 whitespace-pre-line leading-relaxed text-ink-soft">
-                  {settings.cancellationPolicy}
-                </p>
-              </div>
+                </tbody>
+              </table>
             )}
           </section>
         )}

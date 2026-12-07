@@ -110,22 +110,3 @@ body {
     transition-duration: 0.01ms !important;
   }
 }
-
-/* Print only the itinerary preview (rendered into <body>) as a clean PDF. */
-@media print {
-  body:has(#itinerary-print-root) > *:not(#itinerary-print-root) {
-    display: none !important;
-  }
-  body:has(#itinerary-print-root) {
-    overflow: visible !important;
-    height: auto !important;
-    background: #fff !important;
-  }
-  #itinerary-print-root {
-    position: static !important;
-    overflow: visible !important;
-    background: #fff !important;
-    -webkit-print-color-adjust: exact;
-    print-color-adjust: exact;
-  }
-}
