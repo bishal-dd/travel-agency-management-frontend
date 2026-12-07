@@ -1041,6 +1041,7 @@ function BookingEditor({ booking }: { booking: BookingDetail }) {
         onClose={() => setPreviewOpen(false)}
         booking={booking}
         days={days}
+        unsavedChanges={dirty}
       />
 
       <EditBookingDialog

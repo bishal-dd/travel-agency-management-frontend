@@ -167,3 +167,29 @@ export function getDefaultPrice(
     `/booking-items/default-price?${query.toString()}`,
   );
 }
+
+// GET /bookings/:id/itinerary-pdf: the customer itinerary as a PDF (no prices)
+export async function downloadItineraryPdf(
+  bookingId: string,
+  filename: string,
+  format: "detailed" | "brief" = "detailed",
+) {
+  const res = await fetch(
+    `${BACKEND_URL}/bookings/${bookingId}/itinerary-pdf?format=${format}`,
+    {
+      credentials: "include",
+    },
+  );
+  if (!res.ok) {
+    const result = await res.json().catch(() => null);
+    throw new Error(result?.message || "Couldn't create the PDF");
+  }
+  const url = URL.createObjectURL(await res.blob());
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
