@@ -24,6 +24,7 @@ import {
   Receipt,
   Wallet,
   type LucideIcon,
+  Store,
 } from "lucide-react";
 import { useCan } from "@/src/lib/useCan";
 import type { PermissionInput } from "@/src/lib/permissions";
@@ -153,6 +154,12 @@ const nav: NavItem[] = [
 // Agency-wide settings, shown in their own group under the main nav.
 // Needs the permission that SAVES the setting: no point showing a form you can't save.
 const settingsNav: NavItem[] = [
+  {
+    label: "Agency",
+    href: "/dashboard/settings/agency",
+    icon: Store,
+    needs: { agency: ["update"] },
+  },
   {
     label: "Pricing",
     href: "/dashboard/settings/pricing",
