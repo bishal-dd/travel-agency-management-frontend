@@ -66,6 +66,22 @@ function dayExtras(d: BookingDraftDay) {
   return out;
 }
 
+/** "Classic Bhutan, 7 days" → "Classic Bhutan": the real length comes from the booking. */
+const tripName = (name: string) =>
+  name.replace(/[\s,–—-]*\d+\s*(days?|nights?)\b.*$/i, "").trim() || name;
+
+/** "Paro - Thimphu", "Thimphu" → ["Paro", "Thimphu"] (same as the PDF). */
+function uniquePlaces(values: string[]) {
+  const seen = new Map<string, string>();
+  for (const v of values)
+    for (const part of v.split(/\s+[-–—]\s+|,|·|\//)) {
+      const place = part.trim();
+      if (place && !seen.has(place.toLowerCase()))
+        seen.set(place.toLowerCase(), place);
+    }
+  return [...seen.values()];
+}
+
 const hotelOf = (d: BookingDraftDay) =>
   d.lines
     .find((l) => l.type === "hotel")
@@ -83,10 +99,10 @@ function briefRows(days: BookingDraftDay[]) {
     const last = i === days.length - 1;
     const destination = d.destination.trim();
     const to = d.overnightLocation.trim() || (last ? "Departure" : destination);
-    const via =
-      destination && destination !== from && destination !== to
-        ? destination
-        : "";
+    // "Paro - Thimphu" from Paro to Thimphu passes through nothing else.
+    const via = uniquePlaces([destination])
+      .filter((p) => p !== from && p !== to)
+      .join(", ");
     const row = {
       key: d.key,
       from,
@@ -126,7 +142,7 @@ export function BookingItineraryPreview({
   unsavedChanges: boolean;
 }) {
   const { data: org } = authClient.useActiveOrganization();
-  const name = booking.itinerary?.name || booking.title;
+  const name = tripName(booking.itinerary?.name || booking.title);
   const [format, setFormat] = useState<Format>("detailed");
   const [downloading, setDownloading] = useState(false);
   const [downloadError, setDownloadError] = useState<string | null>(null);
@@ -181,9 +197,7 @@ export function BookingItineraryPreview({
     booking.startDate,
     end.toISOString().slice(0, 10),
   );
-  const destinations = [
-    ...new Set(days.map((d) => d.destination.trim()).filter(Boolean)),
-  ];
+  const destinations = uniquePlaces(days.map((d) => d.destination));
   const mealLabel = (m: string) => MEALS.find((x) => x.value === m)?.label ?? m;
 
   return createPortal(
@@ -257,7 +271,9 @@ export function BookingItineraryPreview({
       <div className="mx-auto max-w-3xl space-y-5 px-4 py-8 print:max-w-none print:space-y-4 print:p-0">
         <header className="rounded-2xl border border-line bg-white p-6 text-center sm:p-8 print:rounded-none print:border-0 print:p-0">
           {org?.name && (
-            <p className="font-serif text-lg font-bold text-ink">{org.name}</p>
+            <p className="font-display text-lg font-bold text-ink">
+              {org.name}
+            </p>
           )}
           {org?.logo && (
             // eslint-disable-next-line @next/next/no-img-element
@@ -267,11 +283,11 @@ export function BookingItineraryPreview({
               className="mx-auto my-3 h-28 w-auto"
             />
           )}
-          <h1 className="font-serif text-lg font-bold text-ink">
+          <h1 className="font-display text-lg font-bold text-ink">
             ({[name, lengthText].filter(Boolean).join(" ")})
           </h1>
           {range && (
-            <p className="font-serif text-lg font-bold text-ink">{range}</p>
+            <p className="font-display text-lg font-bold text-ink">{range}</p>
           )}
           <p className="mt-2 text-sm text-ink-soft">
             Prepared for {booking.customer.name}
