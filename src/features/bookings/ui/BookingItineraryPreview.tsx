@@ -18,9 +18,6 @@ import { MEALS } from "../../itineraries/constants/itinerary";
 import type { BookingDetail } from "../types/booking";
 import type { BookingDraftDay } from "./bookingEditorState";
 
-/** Shown in the PDF header until the agency has uploaded its own logo. */
-const PLACEHOLDER_LOGO = "/itinerary-logo-placeholder.png";
-
 const ordinal = (n: number) => {
   const v = n % 100;
   if (v >= 11 && v <= 13) return `${n}th`;
@@ -161,12 +158,14 @@ export function BookingItineraryPreview({
           {org?.name && (
             <p className="font-serif text-lg font-bold text-ink">{org.name}</p>
           )}
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src={org?.logo || PLACEHOLDER_LOGO}
-            alt={org?.name ? `${org.name} logo` : "Agency logo"}
-            className="mx-auto my-3 h-28 w-auto"
-          />
+          {org?.logo && (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={org.logo}
+              alt={`${org.name} logo`}
+              className="mx-auto my-3 h-28 w-auto"
+            />
+          )}
           <h1 className="font-serif text-lg font-bold text-ink">
             ({[name, lengthText].filter(Boolean).join(" ")})
           </h1>
