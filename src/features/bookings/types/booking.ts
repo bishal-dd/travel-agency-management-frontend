@@ -34,6 +34,46 @@ export interface BookingListItem {
   customer: BookingCustomerSummary;
   travellerCount: number;
   dayCount: number;
+  /** Who's handling it. */
+  assignee?: { id: string; name: string } | null;
+  /** The latest approval request's status; null if never sent. */
+  approvalStatus?: ApprovalStatus | null;
+}
+
+// ---------- Handled by / approval ----------
+
+export type ApprovalStatus =
+  "pending" | "approved" | "returned" | "withdrawn" | "outdated";
+
+export interface ApprovalEntry {
+  id: string;
+  status: ApprovalStatus;
+  /** The staff member's note to the approver. */
+  note: string | null;
+  /** The approver's comment. */
+  responseNote: string | null;
+  respondedAt: string | null;
+  createdAt: string;
+  requestedBy: { id: string; name: string } | null;
+  approver: { id: string; name: string } | null;
+}
+
+export interface BookingApproval {
+  /** Approved and unchanged since. */
+  approved: boolean;
+  current: ApprovalEntry | null;
+  /** Newest first. */
+  history: ApprovalEntry[];
+}
+
+/** A team member a booking can be assigned to (GET /bookings/team). */
+export interface BookingTeamMember {
+  id: string;
+  name: string;
+  email: string;
+  role: string;
+  /** Owners and managers: can be asked for approval. */
+  canApprove: boolean;
 }
 
 export interface BookingTraveller {
@@ -109,6 +149,9 @@ export interface BookingDetail {
     country: string | null;
   };
   itinerary: { id: string; name: string } | null;
+  assignedTo?: string | null;
+  assignee?: { id: string; name: string; email: string } | null;
+  approval?: BookingApproval;
   /** Statuses this booking can move to next (drives the action buttons). */
   allowedStatuses: BookingStatus[];
   travellers: BookingTraveller[];
@@ -364,6 +407,8 @@ export interface CreateBookingInput {
   notes?: string | null;
   customerIsTraveller?: boolean;
   travellers?: TravellerInput[];
+  /** Who handles it. Owners and managers only. */
+  assignedTo?: string | null;
 }
 
 export interface UpdateBookingInput {
@@ -385,6 +430,9 @@ export interface GetBookingsParams {
   sort?: "created" | "departure";
   page?: number;
   limit?: number;
+  /** "me", "none" or a user id. */
+  assignedTo?: string;
+  approval?: "waiting_for_me" | "pending";
 }
 
 // ---------- Responses ----------

@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { ChevronDown } from "lucide-react";
 import {
   ChipPicker,
   Field,
@@ -16,6 +15,13 @@ import { useCreateService } from "../hooks/useCreateService";
 import { useUpdateService } from "../hooks/useUpdateService";
 import type { CreateServiceInput, Service } from "../types/service";
 import { formatDuration } from "@/src/lib/format";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/src/components/ui/select";
 
 const CATEGORIES = [
   "Transfer",
@@ -228,35 +234,29 @@ export function ServiceFormDialog({ open, onClose, service }: Props) {
             error={errors.price ?? errors.currency}
           >
             <div className="flex">
-              <div className="relative shrink-0">
-                <select
+              <Select
+                value={
+                  CURRENCIES.includes(form.currency) ? form.currency : "__other"
+                }
+                onValueChange={(value) =>
+                  setField("currency", value === "__other" ? "" : value)
+                }
+              >
+                <SelectTrigger
                   aria-label="Currency"
-                  value={
-                    CURRENCIES.includes(form.currency)
-                      ? form.currency
-                      : "__other"
-                  }
-                  onChange={(e) =>
-                    setField(
-                      "currency",
-                      e.target.value === "__other" ? "" : e.target.value,
-                    )
-                  }
-                  className="h-10 appearance-none rounded-l-lg border border-r-0 border-line bg-mist pl-3 pr-7 text-sm font-semibold text-ink outline-none focus:border-lagoon-deep"
+                  className="w-auto rounded-r-none border-r-0 bg-mist pl-3 font-semibold"
                 >
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
                   {CURRENCIES.map((c) => (
-                    <option key={c} value={c}>
+                    <SelectItem key={c} value={c}>
                       {c}
-                    </option>
+                    </SelectItem>
                   ))}
-                  <option value="__other">Other</option>
-                </select>
-                <ChevronDown
-                  size={13}
-                  aria-hidden="true"
-                  className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-ink-soft"
-                />
-              </div>
+                  <SelectItem value="__other">Other</SelectItem>
+                </SelectContent>
+              </Select>
               <input
                 id="s-price"
                 inputMode="decimal"

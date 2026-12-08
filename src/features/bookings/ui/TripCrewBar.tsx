@@ -1,11 +1,18 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { Bus, Check, ChevronDown, Compass } from "lucide-react";
+import { Bus, Check, Compass } from "lucide-react";
 import { inputCls } from "../../shared/components/FormBits";
 import type { DraftLine } from "./dayPlanState";
 import type { PlanPickers } from "./DayPlan";
 import { CrewChoice, detectCrew, crewApplied, applyCrew } from "./tripCrew";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/src/components/ui/select";
 
 type DayWithLines = { key: string; lines: DraftLine[] };
 
@@ -30,21 +37,12 @@ function Picker({
       >
         {label}
       </label>
-      <div className="relative">
-        <select
-          id={id}
-          value={value}
-          onChange={(e) => onChange(e.target.value)}
-          className={`${inputCls} h-10 appearance-none pr-9`}
-        >
-          {children}
-        </select>
-        <ChevronDown
-          size={15}
-          aria-hidden="true"
-          className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-ink-soft"
-        />
-      </div>
+      <Select value={value} onValueChange={(value) => onChange(value)}>
+        <SelectTrigger id={id} className="h-10">
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>{children}</SelectContent>
+      </Select>
     </div>
   );
 }
@@ -206,11 +204,11 @@ export function TripCrewBar<D extends DayWithLines>({
             value={guide.id}
             onChange={(id) => setGuide((g) => ({ ...g, id }))}
           >
-            <option value="">No guide</option>
+            <SelectItem value="">No guide</SelectItem>
             {guides.map((g) => (
-              <option key={g.id} value={g.id}>
+              <SelectItem key={g.id} value={g.id}>
                 {g.name}
-              </option>
+              </SelectItem>
             ))}
           </Picker>
           {/* Lines the day buttons up with the vehicle row (which has a driver box). */}
@@ -249,15 +247,15 @@ export function TripCrewBar<D extends DayWithLines>({
               }));
             }}
           >
-            <option value="">No vehicle</option>
+            <SelectItem value="">No vehicle</SelectItem>
             {vehicle.id && !vehicles.some((v) => v.id === vehicle.id) && (
-              <option value={vehicle.id}>Saved vehicle</option>
+              <SelectItem value={vehicle.id}>Saved vehicle</SelectItem>
             )}
             {vehicles.map((v) => (
-              <option key={v.id} value={v.id}>
+              <SelectItem key={v.id} value={v.id}>
                 {v.name}
                 {v.registrationNumber ? ` (${v.registrationNumber})` : ""}
-              </option>
+              </SelectItem>
             ))}
           </Picker>
           <Picker
@@ -266,15 +264,15 @@ export function TripCrewBar<D extends DayWithLines>({
             value={vehicle.driverId}
             onChange={(driverId) => setVehicle((v) => ({ ...v, driverId }))}
           >
-            <option value="">No driver</option>
+            <SelectItem value="">No driver</SelectItem>
             {vehicle.driverId &&
               !pickers.drivers.some((d) => d.id === vehicle.driverId) && (
-                <option value={vehicle.driverId}>Saved driver</option>
+                <SelectItem value={vehicle.driverId}>Saved driver</SelectItem>
               )}
             {pickers.drivers.map((d) => (
-              <option key={d.id} value={d.id}>
+              <SelectItem key={d.id} value={d.id}>
                 {d.name}
-              </option>
+              </SelectItem>
             ))}
           </Picker>
           <DayChips

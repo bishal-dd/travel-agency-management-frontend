@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { ChevronDown, Plus, X } from "lucide-react";
+import { Plus, X } from "lucide-react";
 import {
   ChipPicker,
   Field,
@@ -16,6 +16,13 @@ import { useUpdateGuide } from "../hooks/useUpdateGuide";
 import { useGuideLogins, useInviteGuide } from "../hooks/useGuideLogins";
 import type { CreateGuideInput, Guide } from "../types/guide";
 import { Modal } from "../../hotel/ui/Modal";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/src/components/ui/select";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -534,30 +541,26 @@ export function GuideFormDialog({
             </p>
             <div className="grid grid-cols-[6.5rem_1fr_1fr] gap-3">
               <Field label="Currency" htmlFor="g-rate-currency">
-                <div className="relative">
-                  <select
-                    id="g-rate-currency"
-                    value={form.rateCurrency || "BTN"}
-                    onChange={(e) => setField("rateCurrency", e.target.value)}
-                    className={`${inputCls} appearance-none pr-8`}
-                  >
+                <Select
+                  value={form.rateCurrency || "BTN"}
+                  onValueChange={(value) => setField("rateCurrency", value)}
+                >
+                  <SelectTrigger id="g-rate-currency">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
                     {[
                       ...new Set([
                         form.rateCurrency || "BTN",
                         ...RATE_CURRENCIES,
                       ]),
                     ].map((c) => (
-                      <option key={c} value={c}>
+                      <SelectItem key={c} value={c}>
                         {c}
-                      </option>
+                      </SelectItem>
                     ))}
-                  </select>
-                  <ChevronDown
-                    size={14}
-                    aria-hidden="true"
-                    className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-ink-soft"
-                  />
-                </div>
+                  </SelectContent>
+                </Select>
               </Field>
               <Field
                 label="Price"

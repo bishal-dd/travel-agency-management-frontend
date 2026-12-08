@@ -15,7 +15,8 @@ export const statement = {
   teamManagement: ["read", "invite", "update", "remove"],
   customer: ["read", "create", "update", "delete"],
   quote: ["read", "create", "update", "delete"],
-  booking: ["read", "create", "update", "cancel"],
+  /** assign: set who handles it. approve: answer approval requests. */
+  booking: ["read", "create", "update", "cancel", "assign", "approve"],
   itinerary: ["read", "create", "update", "delete"],
   guest: ["read", "create", "update", "delete"],
   visa: ["read", "update"],
@@ -69,7 +70,7 @@ const salesPermissions = {
   customer: ["read", "create", "update", "delete"],
   itinerary: ["read", "create", "update", "delete"],
   quote: ["read", "create", "update", "delete"],
-  booking: ["read", "create", "update", "cancel"],
+  booking: ["read", "create", "update", "cancel", "assign", "approve"],
   guest: ["read", "create", "update", "delete"],
   visa: ["read", "update"],
 } as const;

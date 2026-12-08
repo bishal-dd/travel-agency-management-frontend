@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { ChevronDown, Minus, Plus, Search, X } from "lucide-react";
+import { Minus, Plus, Search, X } from "lucide-react";
 import { Modal } from "../../hotel/ui/Modal";
 import { useHotels } from "../../hotel/hooks/useHotels";
 import { useServices } from "../../service/hooks/useServices";
@@ -11,6 +11,13 @@ import { TagInput } from "../../shared/components/TagInput";
 import { DESTINATIONS, MEALS } from "../constants/itinerary";
 import { Meal } from "../types/itinerary";
 import { DraftDay } from "../utils/editorState";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/src/components/ui/select";
 
 /** Hotels and services are loaded once each for the pickers. Keep ≤ your backend's max `limit`. */
 const PICKER_LIMIT = 100;
@@ -231,32 +238,28 @@ export function DayFormDialog({
             htmlFor="day-hotel"
             className="sm:col-span-2"
           >
-            <div className="relative">
-              <select
-                id="day-hotel"
-                value={day.suggestedHotel?.id ?? ""}
-                onChange={(e) => {
-                  const h = hotelOptions.find((x) => x.id === e.target.value);
-                  set(
-                    "suggestedHotel",
-                    h ? { id: h.id, name: h.name, city: h.city } : null,
-                  );
-                }}
-                className={`${inputCls} appearance-none pr-9`}
-              >
-                <option value="">No hotel (e.g. departure day)</option>
+            <Select
+              value={day.suggestedHotel?.id ?? ""}
+              onValueChange={(value) => {
+                const h = hotelOptions.find((x) => x.id === value);
+                set(
+                  "suggestedHotel",
+                  h ? { id: h.id, name: h.name, city: h.city } : null,
+                );
+              }}
+            >
+              <SelectTrigger id="day-hotel">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="">No hotel (e.g. departure day)</SelectItem>
                 {hotelOptions.map((h) => (
-                  <option key={h.id} value={h.id}>
+                  <SelectItem key={h.id} value={h.id}>
                     {h.name} · {h.city}
-                  </option>
+                  </SelectItem>
                 ))}
-              </select>
-              <ChevronDown
-                size={15}
-                aria-hidden="true"
-                className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-ink-soft"
-              />
-            </div>
+              </SelectContent>
+            </Select>
           </Field>
 
           {withServices && (

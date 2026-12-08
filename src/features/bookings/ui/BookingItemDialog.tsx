@@ -5,7 +5,6 @@ import {
   AlertTriangle,
   BedDouble,
   Bus,
-  ChevronDown,
   Compass,
   History,
   Package,
@@ -42,6 +41,13 @@ import { useGuides } from "../../guide/hooks/useGuides";
 import { useRooms } from "../../room/hooks/useRooms";
 import { useServices } from "../../service/hooks/useServices";
 import { useVehicles } from "../../vehicle/hooks/useVehicles";
+import {
+  Select as SelectRoot,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/src/components/ui/select";
 
 /** Pickers load active records once each. Keep ≤ your backend's max `limit`. */
 const PICKER_LIMIT = 100;
@@ -131,22 +137,12 @@ function Select({
   invalid?: boolean;
 }) {
   return (
-    <div className="relative">
-      <select
-        id={id}
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        aria-invalid={invalid}
-        className={`${inputCls} appearance-none pr-9`}
-      >
-        {children}
-      </select>
-      <ChevronDown
-        size={15}
-        aria-hidden="true"
-        className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-ink-soft"
-      />
-    </div>
+    <SelectRoot value={value} onValueChange={(value) => onChange(value)}>
+      <SelectTrigger id={id} aria-invalid={invalid}>
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent>{children}</SelectContent>
+    </SelectRoot>
   );
 }
 
@@ -557,11 +553,11 @@ export function BookingItemDialog({
                   }}
                   invalid={!!errors.hotelId}
                 >
-                  <option value="">Choose a hotel</option>
+                  <SelectItem value="">Choose a hotel</SelectItem>
                   {hotels.map((h) => (
-                    <option key={h.id} value={h.id}>
+                    <SelectItem key={h.id} value={h.id}>
                       {h.name} · {h.city}
-                    </option>
+                    </SelectItem>
                   ))}
                 </Select>
               </Field>
@@ -579,19 +575,19 @@ export function BookingItemDialog({
                   value={form.hotelRoomId}
                   onChange={(v) => set("hotelRoomId", v)}
                 >
-                  <option value="">
+                  <SelectItem value="">
                     {form.hotelId
                       ? "Any / not decided"
                       : "Choose a hotel first"}
-                  </option>
+                  </SelectItem>
                   {rooms
                     .filter(
                       (r) => r.status === "active" || r.id === form.hotelRoomId,
                     )
                     .map((r) => (
-                      <option key={r.id} value={r.id}>
+                      <SelectItem key={r.id} value={r.id}>
                         {r.name} · {r.roomType}
-                      </option>
+                      </SelectItem>
                     ))}
                 </Select>
               </Field>
@@ -630,12 +626,12 @@ export function BookingItemDialog({
                   }}
                   invalid={!!errors.vehicleId}
                 >
-                  <option value="">Choose a vehicle</option>
+                  <SelectItem value="">Choose a vehicle</SelectItem>
                   {vehicles.map((v) => (
-                    <option key={v.id} value={v.id}>
+                    <SelectItem key={v.id} value={v.id}>
                       {v.name} · {v.registrationNumber} · {v.seatingCapacity}{" "}
                       seats
-                    </option>
+                    </SelectItem>
                   ))}
                 </Select>
               </Field>
@@ -653,11 +649,11 @@ export function BookingItemDialog({
                   value={form.driverId}
                   onChange={(v) => set("driverId", v)}
                 >
-                  <option value="">No driver / not decided</option>
+                  <SelectItem value="">No driver / not decided</SelectItem>
                   {drivers.map((d) => (
-                    <option key={d.id} value={d.id}>
+                    <SelectItem key={d.id} value={d.id}>
                       {d.name} · {d.phone}
-                    </option>
+                    </SelectItem>
                   ))}
                 </Select>
               </Field>
@@ -691,14 +687,14 @@ export function BookingItemDialog({
                   onChange={(v) => set("guideId", v)}
                   invalid={!!errors.guideId}
                 >
-                  <option value="">Choose a guide</option>
+                  <SelectItem value="">Choose a guide</SelectItem>
                   {guides.map((g) => (
-                    <option key={g.id} value={g.id}>
+                    <SelectItem key={g.id} value={g.id}>
                       {g.name}
                       {g.languages?.length
                         ? ` · ${g.languages.join(", ")}`
                         : ""}
-                    </option>
+                    </SelectItem>
                   ))}
                 </Select>
               </Field>
@@ -736,11 +732,11 @@ export function BookingItemDialog({
                   onChange={(v) => set("serviceId", v)}
                   invalid={!!errors.serviceId}
                 >
-                  <option value="">Choose a service</option>
+                  <SelectItem value="">Choose a service</SelectItem>
                   {services.map((s) => (
-                    <option key={s.id} value={s.id}>
+                    <SelectItem key={s.id} value={s.id}>
                       {s.name} · {formatPrice(s.price, s.currency)}
-                    </option>
+                    </SelectItem>
                   ))}
                 </Select>
               </Field>

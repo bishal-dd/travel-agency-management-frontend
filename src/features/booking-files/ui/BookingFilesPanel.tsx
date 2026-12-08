@@ -31,6 +31,13 @@ import {
   type BookingFileCategory,
 } from "../types/bookingFile";
 import { FilesPrivacyNotice, privacyNoticeSeen } from "./FilesPrivacyNotice";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/src/components/ui/select";
 
 type Traveller = { id: string; name: string; isLead?: boolean };
 type Target = { travellerId: string | null; category: BookingFileCategory };
@@ -91,24 +98,30 @@ function FileRow({
         </button>
         <p className="flex flex-wrap items-center gap-x-1.5 text-xs text-ink-soft">
           {canEdit ? (
-            <select
-              aria-label={`Type of ${file.fileName}`}
+            <Select
               value={file.category}
               disabled={update.isPending}
-              onChange={(e) =>
+              onValueChange={(value) =>
                 update.mutate({
                   fileId: file.id,
-                  category: e.target.value as BookingFileCategory,
+                  category: value as BookingFileCategory,
                 })
               }
-              className="-ml-1 rounded bg-transparent px-1 py-0.5 text-xs text-ink-soft hover:bg-mist focus:bg-mist"
             >
-              {FILE_CATEGORIES.map((c) => (
-                <option key={c.value} value={c.value}>
-                  {c.label}
-                </option>
-              ))}
-            </select>
+              <SelectTrigger
+                aria-label={`Type of ${file.fileName}`}
+                className="-ml-1 h-auto w-auto gap-1 rounded border-0 bg-transparent px-1 py-0.5 text-xs text-ink-soft hover:bg-mist focus:bg-mist [&_svg]:size-3"
+              >
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {FILE_CATEGORIES.map((c) => (
+                  <SelectItem key={c.value} value={c.value}>
+                    {c.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           ) : (
             <span>{categoryLabel(file.category)}</span>
           )}

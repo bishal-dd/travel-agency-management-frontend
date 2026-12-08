@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { ChevronDown } from "lucide-react";
 import {
   Field,
   FormFooter,
@@ -14,6 +13,13 @@ import { useCreateDriver } from "../hooks/useCreateDriver";
 import { useUpdateDriver } from "../hooks/useUpdateDriver";
 import type { CreateDriverInput, Driver } from "../types/driver";
 import { Modal } from "../../hotel/ui/Modal";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/src/components/ui/select";
 
 type FormState = {
   name: string;
@@ -119,8 +125,7 @@ export function DriverFormDialog({ open, onClose, driver }: Props) {
   }, [open, driver]);
 
   const set =
-    (key: keyof FormState) =>
-    (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
+    (key: keyof FormState) => (e: React.ChangeEvent<HTMLInputElement>) => {
       // Merge over `empty` so every field always exists (e.g. after a hot reload).
       setForm((f) => ({ ...empty, ...f, [key]: e.target.value }));
       if (errors[key]) setErrors((x) => ({ ...x, [key]: undefined }));
@@ -248,30 +253,28 @@ export function DriverFormDialog({ open, onClose, driver }: Props) {
             </div>
             <div className="grid grid-cols-[6.5rem_1fr] gap-3 sm:max-w-sm">
               <Field label="Currency" htmlFor="d-rate-currency">
-                <div className="relative">
-                  <select
-                    id="d-rate-currency"
-                    value={form.rateCurrency || "BTN"}
-                    onChange={set("rateCurrency")}
-                    className={`${inputCls} appearance-none pr-8`}
-                  >
+                <Select
+                  value={form.rateCurrency || "BTN"}
+                  onValueChange={(value) =>
+                    setForm((f) => ({ ...empty, ...f, rateCurrency: value }))
+                  }
+                >
+                  <SelectTrigger id="d-rate-currency">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
                     {[
                       ...new Set([
                         form.rateCurrency || "BTN",
                         ...RATE_CURRENCIES,
                       ]),
                     ].map((c) => (
-                      <option key={c} value={c}>
+                      <SelectItem key={c} value={c}>
                         {c}
-                      </option>
+                      </SelectItem>
                     ))}
-                  </select>
-                  <ChevronDown
-                    size={14}
-                    aria-hidden="true"
-                    className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-ink-soft"
-                  />
-                </div>
+                  </SelectContent>
+                </Select>
               </Field>
               <Field
                 label="Cost per day"

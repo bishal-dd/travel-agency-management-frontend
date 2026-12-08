@@ -2,7 +2,7 @@
 
 import { startTransition, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Building2, ChevronDown, Loader2, Search, User, X } from "lucide-react";
+import { Building2, Loader2, Search, User, X } from "lucide-react";
 import { Modal } from "../../hotel/ui/Modal";
 import { useCustomers } from "../../customers/hooks/useCustomers";
 import type { Customer } from "../../customers/types/customer";
@@ -15,7 +15,16 @@ import {
 } from "../../shared/components/FormBits";
 import { useDebounced } from "../../shared/hooks/useListParams";
 import { useCreateBooking } from "../hooks/useCreateBooking";
+import { useBookingTeam, useMyMembership } from "../hooks/useBookingApproval";
+import { ROLE_NAME } from "./BookingApproval";
 import { addDays, formatDate, todayIso } from "./bookingUi";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/src/components/ui/select";
 
 /** Active itineraries are loaded once for the picker. Keep ≤ your backend's max `limit`. */
 const ITINERARY_LIMIT = 100;
@@ -158,6 +167,8 @@ export function NewBookingDialog({
 }) {
   const router = useRouter();
   const create = useCreateBooking();
+  const { isApprover } = useMyMembership();
+  const { team } = useBookingTeam(open && isApprover);
   const { itineraries } = useItineraries({
     status: "active",
     limit: ITINERARY_LIMIT,
@@ -172,6 +183,7 @@ export function NewBookingDialog({
   const [currency, setCurrency] = useState("USD");
   const [title, setTitle] = useState("");
   const [customerIsTraveller, setCustomerIsTraveller] = useState(true);
+  const [assignedTo, setAssignedTo] = useState("");
   const [errors, setErrors] = useState<Record<string, string>>({});
   // Read "today" after mount, not during render (Next.js prerendering).
   const [today, setToday] = useState("");
@@ -188,6 +200,7 @@ export function NewBookingDialog({
     setCurrency("USD");
     setTitle("");
     setCustomerIsTraveller(true);
+    setAssignedTo("");
     setErrors({});
     create.reset();
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -232,6 +245,7 @@ export function NewBookingDialog({
         currency,
         customerIsTraveller:
           customer!.type === "individual" && customerIsTraveller,
+        assignedTo: (isApprover && assignedTo) || undefined,
       },
       {
         onSuccess: (res) => {
@@ -296,26 +310,22 @@ export function NewBookingDialog({
                 : "Optional. Leave empty for a custom trip."
             }
           >
-            <div className="relative">
-              <select
-                id="nb-itinerary"
-                value={itineraryId}
-                onChange={(e) => setItineraryId(e.target.value)}
-                className={`${inputCls} appearance-none pr-9`}
-              >
-                <option value="">No itinerary (custom trip)</option>
+            <Select
+              value={itineraryId}
+              onValueChange={(value) => setItineraryId(value)}
+            >
+              <SelectTrigger id="nb-itinerary">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="">No itinerary (custom trip)</SelectItem>
                 {itineraries.map((i) => (
-                  <option key={i.id} value={i.id}>
+                  <SelectItem key={i.id} value={i.id}>
                     {i.name} · {i.dayCount} day{i.dayCount === 1 ? "" : "s"}
-                  </option>
+                  </SelectItem>
                 ))}
-              </select>
-              <ChevronDown
-                size={15}
-                aria-hidden="true"
-                className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-ink-soft"
-              />
-            </div>
+              </SelectContent>
+            </Select>
           </Field>
 
           <Field
@@ -396,23 +406,21 @@ export function NewBookingDialog({
               />
             </Field>
             <Field label="Currency" htmlFor="nb-currency">
-              <div className="relative">
-                <select
-                  id="nb-currency"
-                  value={currency}
-                  onChange={(e) => setCurrency(e.target.value)}
-                  className={`${inputCls} appearance-none pr-8`}
-                >
+              <Select
+                value={currency}
+                onValueChange={(value) => setCurrency(value)}
+              >
+                <SelectTrigger id="nb-currency">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
                   {CURRENCIES.map((c) => (
-                    <option key={c}>{c}</option>
+                    <SelectItem key={c} value={c}>
+                      {c}
+                    </SelectItem>
                   ))}
-                </select>
-                <ChevronDown
-                  size={14}
-                  aria-hidden="true"
-                  className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-ink-soft"
-                />
-              </div>
+                </SelectContent>
+              </Select>
             </Field>
           </div>
 
@@ -434,6 +442,32 @@ export function NewBookingDialog({
               className={inputCls}
             />
           </Field>
+
+          {isApprover && (
+            <Field
+              label="Handled by"
+              htmlFor="nb-assignee"
+              className="sm:col-span-2"
+              hint="They get an email and can find it under Handled by me."
+            >
+              <Select
+                value={assignedTo}
+                onValueChange={(value) => setAssignedTo(value)}
+              >
+                <SelectTrigger id="nb-assignee">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="">Nobody yet</SelectItem>
+                  {team.map((m) => (
+                    <SelectItem key={m.id} value={m.id}>
+                      {m.name} · {ROLE_NAME[m.role] ?? m.role}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </Field>
+          )}
         </div>
 
         <ServerError error={create.error} />

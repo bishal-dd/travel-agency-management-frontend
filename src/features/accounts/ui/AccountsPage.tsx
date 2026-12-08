@@ -36,6 +36,13 @@ import {
 } from "./AccountDialogs";
 import { Modal } from "../../hotel/ui/Modal";
 import { PaymentFilesDialog } from "./PaymentFiles";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/src/components/ui/select";
 
 const sizedInputCls = inputCls.replace(/\bw-full\b/, "").trim();
 const btn = (amount: string) => formatPrice(amount, "BTN");
@@ -56,11 +63,7 @@ const presetFor = (x: AccountSupplier): PayPreset => ({
 // ---------- period ----------
 
 type Preset =
-  | "this_month"
-  | "last_month"
-  | "this_year"
-  | "last_year"
-  | "custom";
+  "this_month" | "last_month" | "this_year" | "last_year" | "custom";
 const PRESETS: { id: Preset; label: string }[] = [
   { id: "this_month", label: "This month" },
   { id: "last_month", label: "Last month" },
@@ -602,19 +605,25 @@ function Suppliers({
             />
           </div>
           {types.length > 1 && (
-            <select
-              aria-label="Type"
+            <Select
               value={type}
-              onChange={(e) => setType(e.target.value as SupplierType | "")}
-              className={`${sizedInputCls} w-32`}
+              onValueChange={(value) => setType(value as SupplierType | "")}
             >
-              <option value="">All types</option>
-              {types.map((t) => (
-                <option key={t} value={t}>
-                  {categoryLabel(t)}
-                </option>
-              ))}
-            </select>
+              <SelectTrigger
+                aria-label="Type"
+                className={`${sizedInputCls} w-32`}
+              >
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="">All types</SelectItem>
+                {types.map((t) => (
+                  <SelectItem key={t} value={t}>
+                    {categoryLabel(t)}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           )}
         </div>
       </div>

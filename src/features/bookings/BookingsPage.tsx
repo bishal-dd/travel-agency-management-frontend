@@ -2,14 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import {
-  CalendarCheck,
-  ChevronDown,
-  Loader2,
-  Plus,
-  Search,
-  Users,
-} from "lucide-react";
+import { CalendarCheck, Loader2, Plus, Search, Users } from "lucide-react";
 import { Pagination } from "../hotel/ui/Pagination";
 import {
   ListHeader,
@@ -33,11 +26,51 @@ import {
   BookingStatusBadge,
 } from "./ui/bookingUi";
 import { NewBookingDialog } from "./ui/NewBookingDialog";
+import { useMyMembership } from "./hooks/useBookingApproval";
+import type { ApprovalStatus } from "./types/booking";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/src/components/ui/select";
 
 const PAGE_SIZE = 20;
 
 type StatusTab = "all" | BookingStatus;
 type Departing = "any" | "7" | "30" | "upcoming";
+
+type Show = "all" | "mine" | "unassigned" | "waiting_for_me" | "pending";
+
+/** Small marker next to the status while approval matters. */
+const APPROVAL_MARK: Partial<
+  Record<ApprovalStatus, { label: string; cls: string }>
+> = {
+  pending: { label: "Awaiting approval", cls: "bg-marigold/20 text-ink" },
+  approved: { label: "Approved", cls: "bg-lagoon-tint text-lagoon-deep" },
+  returned: { label: "Sent back", cls: "bg-red-50 text-red-700" },
+  outdated: { label: "Re-approve", cls: "bg-marigold/20 text-ink" },
+};
+
+function ApprovalMark({
+  status,
+  bookingStatus,
+}: {
+  status?: ApprovalStatus | null;
+  bookingStatus: BookingStatus;
+}) {
+  if (bookingStatus !== "inquiry" && bookingStatus !== "quoted") return null;
+  const mark = status ? APPROVAL_MARK[status] : undefined;
+  if (!mark) return null;
+  return (
+    <span
+      className={`inline-flex rounded-full px-2 py-0.5 text-[11px] font-semibold ${mark.cls}`}
+    >
+      {mark.label}
+    </span>
+  );
+}
 
 const DEPARTING_OPTIONS: { value: Departing; label: string }[] = [
   { value: "any", label: "Any date" },
@@ -50,6 +83,8 @@ export function BookingsPage() {
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState<StatusTab>("all");
   const [departing, setDeparting] = useState<Departing>("any");
+  const [show, setShow] = useState<Show>("all");
+  const { isApprover } = useMyMembership();
   // The date range is worked out when the filter is picked (an event), not during
   // render: Next.js can't prerender a page that reads "today" while rendering.
   const [range, setRange] = useState<{ from?: string; to?: string }>({});
@@ -58,7 +93,7 @@ export function BookingsPage() {
   const search = useDebounced(query.trim());
 
   // Any new search or filter starts again from page 1.
-  useEffect(() => setPage(1), [search, status, departing]);
+  useEffect(() => setPage(1), [search, status, departing, show]);
 
   function changeDeparting(value: Departing) {
     setDeparting(value);
@@ -85,8 +120,12 @@ export function BookingsPage() {
       sort: range.from ? "departure" : "created",
       page,
       limit: PAGE_SIZE,
+      assignedTo:
+        show === "mine" ? "me" : show === "unassigned" ? "none" : undefined,
+      approval:
+        show === "waiting_for_me" || show === "pending" ? show : undefined,
     }),
-    [search, status, range, page],
+    [search, status, range, page, show],
   );
 
   const {
@@ -100,7 +139,22 @@ export function BookingsPage() {
   } = useBookings(params);
   useClampPage(pagination?.totalPages, page, setPage);
   const updating = isFetching && isPlaceholderData;
-  const isFiltered = !!search || status !== "all" || departing !== "any";
+  const isFiltered =
+    !!search || status !== "all" || departing !== "any" || show !== "all";
+  const showOptions: { value: Show; label: string }[] = [
+    { value: "all", label: "All bookings" },
+    { value: "mine", label: "Handled by me" },
+    ...(isApprover
+      ? [
+          {
+            value: "waiting_for_me" as const,
+            label: "Waiting for my approval",
+          },
+          { value: "unassigned" as const, label: "Not assigned" },
+        ]
+      : []),
+    { value: "pending", label: "Waiting for approval" },
+  ];
 
   return (
     <>
@@ -135,29 +189,55 @@ export function BookingsPage() {
               />
             </label>
 
-            <div className="relative self-start sm:self-auto">
-              <label htmlFor="departing" className="sr-only">
-                Departing
-              </label>
-              <select
-                id="departing"
-                value={departing}
-                onChange={(e) => changeDeparting(e.target.value as Departing)}
-                className="h-9 appearance-none rounded-full bg-mist pl-4 pr-9 text-sm font-semibold text-ink outline-none focus:ring-2 focus:ring-lagoon-deep/30"
-              >
-                {DEPARTING_OPTIONS.map((o) => (
-                  <option key={o.value} value={o.value}>
-                    {o.value === "any"
-                      ? "Departing: any date"
-                      : `Departing: ${o.label.toLowerCase()}`}
-                  </option>
-                ))}
-              </select>
-              <ChevronDown
-                size={14}
-                aria-hidden="true"
-                className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-ink-soft"
-              />
+            <div className="flex flex-wrap gap-2 self-start sm:self-auto">
+              <div className="relative">
+                <label htmlFor="show" className="sr-only">
+                  Show
+                </label>
+                <Select
+                  value={show}
+                  onValueChange={(value) => setShow(value as Show)}
+                >
+                  <SelectTrigger
+                    id="show"
+                    className="h-9 rounded-full bg-mist pl-4 w-auto border-0 pr-3 font-semibold"
+                  >
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {showOptions.map((o) => (
+                      <SelectItem key={o.value} value={o.value}>
+                        {o.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="relative">
+                <label htmlFor="departing" className="sr-only">
+                  Departing
+                </label>
+                <Select
+                  value={departing}
+                  onValueChange={(value) => changeDeparting(value as Departing)}
+                >
+                  <SelectTrigger
+                    id="departing"
+                    className="h-9 rounded-full bg-mist pl-4 w-auto border-0 pr-3 font-semibold"
+                  >
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {DEPARTING_OPTIONS.map((o) => (
+                      <SelectItem key={o.value} value={o.value}>
+                        {o.value === "any"
+                          ? "Departing: any date"
+                          : `Departing: ${o.label.toLowerCase()}`}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
             </div>
           </div>
 
@@ -235,6 +315,7 @@ export function BookingsPage() {
                   <th className="px-5 py-3 font-semibold">Customer</th>
                   <th className="px-5 py-3 font-semibold">Dates</th>
                   <th className="px-5 py-3 font-semibold">Guests</th>
+                  <th className="px-5 py-3 font-semibold">Handled by</th>
                   <th className="px-5 py-3 font-semibold">Status</th>
                 </tr>
               </thead>
@@ -284,8 +365,21 @@ export function BookingsPage() {
                         {formatPax(b.adults, b.children)}
                       </span>
                     </td>
+                    <td className="max-w-[10rem] truncate px-5 py-4 text-sm">
+                      {b.assignee ? (
+                        <span className="text-ink">{b.assignee.name}</span>
+                      ) : (
+                        <span className="text-ink-soft">—</span>
+                      )}
+                    </td>
                     <td className="px-5 py-4">
-                      <BookingStatusBadge status={b.status} />
+                      <div className="flex flex-col items-start gap-1">
+                        <BookingStatusBadge status={b.status} />
+                        <ApprovalMark
+                          status={b.approvalStatus}
+                          bookingStatus={b.status}
+                        />
+                      </div>
                     </td>
                   </tr>
                 ))}
@@ -316,6 +410,19 @@ export function BookingsPage() {
                       {formatDateRange(b.startDate, b.endDate)} ·{" "}
                       {formatPax(b.adults, b.children)}
                     </p>
+                    {(b.assignee ||
+                      (b.approvalStatus &&
+                        APPROVAL_MARK[b.approvalStatus])) && (
+                      <div className="flex flex-wrap items-center gap-2 text-xs text-ink-soft">
+                        {b.assignee && (
+                          <span>Handled by {b.assignee.name}</span>
+                        )}
+                        <ApprovalMark
+                          status={b.approvalStatus}
+                          bookingStatus={b.status}
+                        />
+                      </div>
+                    )}
                   </Link>
                 </li>
               ))}
