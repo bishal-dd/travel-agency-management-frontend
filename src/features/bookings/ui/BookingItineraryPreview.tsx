@@ -37,6 +37,8 @@ function dateRangeText(startIso: string, endIso: string) {
   const start = utc(startIso);
   const end = utc(endIso);
   if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) return "";
+  if (end.getTime() === start.getTime())
+    return `${start.getUTCDate()} ${monthName(start)} - ${start.getUTCFullYear()}`;
   return `${start.getUTCDate()} ${monthName(start)} to ${ordinal(end.getUTCDate())} ${monthName(end)} - ${end.getUTCFullYear()}`;
 }
 
@@ -189,7 +191,7 @@ export function BookingItineraryPreview({
   const nights = Math.max(days.length - 1, 0);
   const lengthText =
     days.length > 0
-      ? `${nights} Night${nights === 1 ? "" : "s"} ${days.length} day${days.length === 1 ? "" : "s"}`
+      ? `${nights > 0 ? `${nights} Night${nights === 1 ? "" : "s"} ` : ""}${days.length} day${days.length === 1 ? "" : "s"}`
       : "";
   const end = utc(booking.startDate);
   end.setUTCDate(end.getUTCDate() + Math.max(days.length, 1) - 1);
@@ -271,9 +273,7 @@ export function BookingItineraryPreview({
       <div className="mx-auto max-w-3xl space-y-5 px-4 py-8 print:max-w-none print:space-y-4 print:p-0">
         <header className="rounded-2xl border border-line bg-white p-6 text-center sm:p-8 print:rounded-none print:border-0 print:p-0">
           {org?.name && (
-            <p className="font-display text-lg font-bold text-ink">
-              {org.name}
-            </p>
+            <p className="text-lg font-bold text-ink">{org.name}</p>
           )}
           {org?.logo && (
             // eslint-disable-next-line @next/next/no-img-element
@@ -283,11 +283,14 @@ export function BookingItineraryPreview({
               className="mx-auto my-3 h-28 w-auto"
             />
           )}
-          <h1 className="font-display text-lg font-bold text-ink">
+          <h1 className="text-lg font-bold text-ink">
             ({[name, lengthText].filter(Boolean).join(" ")})
           </h1>
-          {range && (
-            <p className="font-display text-lg font-bold text-ink">{range}</p>
+          {range && <p className="text-lg font-bold text-ink">{range}</p>}
+          {source?.description?.trim() && (
+            <p className="mx-auto mt-3 max-w-xl whitespace-pre-line text-sm leading-relaxed text-ink">
+              {source.description.trim()}
+            </p>
           )}
           <p className="mt-2 text-sm text-ink-soft">
             Prepared for {booking.customer.name}
