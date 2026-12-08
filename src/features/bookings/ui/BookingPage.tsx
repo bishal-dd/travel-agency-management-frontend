@@ -65,6 +65,7 @@ import {
 } from "./bookingUi";
 import { EditBookingDialog } from "./EditBookingDialog";
 import { BookingItineraryPreview } from "./BookingItineraryPreview";
+import { ApprovalPanel, HandledBy, useApprovalBlock } from "./BookingApproval";
 
 import { PricingSection } from "./PricingSection";
 import { DayPlan, type PlanPickers } from "./DayPlan";
@@ -163,9 +164,12 @@ const CONFIRM: Partial<
 function StatusActions({
   booking,
   disabled,
+  confirmBlocked,
 }: {
   booking: BookingDetail;
   disabled: boolean;
+  /** Why "Mark as quoted" / "Confirm" are locked (staff waiting on approval), or null. */
+  confirmBlocked: string | null;
 }) {
   const change = useChangeBookingStatus();
   const [confirming, setConfirming] = useState<BookingStatus | null>(null);
@@ -212,28 +216,44 @@ function StatusActions({
   return (
     <>
       <div className="flex flex-wrap gap-2">
-        {actions.map((s) => (
-          <button
-            key={s}
-            type="button"
-            disabled={disabled || change.isPending}
-            title={disabled ? "Save or discard your changes first" : undefined}
-            onClick={() => (CONFIRM[s] ? setConfirming(s) : go(s))}
-            className={`inline-flex h-9 items-center gap-2 rounded-full px-4 text-sm font-semibold transition-colors disabled:opacity-50 ${
-              s === "cancelled"
-                ? "text-red-600 ring-1 ring-inset ring-red-200 hover:bg-red-50"
-                : isBack(s)
-                  ? "text-ink ring-1 ring-inset ring-line hover:ring-ink/40"
-                  : "bg-ink text-white hover:bg-lagoon-deep"
-            }`}
-          >
-            {pendingStatus === s && !confirming && (
-              <Loader2 size={14} className="animate-spin" />
-            )}
-            {statusActionLabel(booking.status, s)}
-          </button>
-        ))}
+        {actions.map((s) => {
+          // A new price for the customer: marking an inquiry quoted, or confirming.
+          const gated =
+            s === "confirmed" ||
+            (s === "quoted" && booking.status === "inquiry");
+          const blocked = gated ? confirmBlocked : null;
+          return (
+            <button
+              key={s}
+              type="button"
+              disabled={disabled || change.isPending || !!blocked}
+              title={
+                disabled
+                  ? "Save or discard your changes first"
+                  : (blocked ?? undefined)
+              }
+              onClick={() => (CONFIRM[s] ? setConfirming(s) : go(s))}
+              className={`inline-flex h-9 items-center gap-2 rounded-full px-4 text-sm font-semibold transition-colors disabled:opacity-50 ${
+                s === "cancelled"
+                  ? "text-red-600 ring-1 ring-inset ring-red-200 hover:bg-red-50"
+                  : isBack(s)
+                    ? "text-ink ring-1 ring-inset ring-line hover:ring-ink/40"
+                    : "bg-ink text-white hover:bg-lagoon-deep"
+              }`}
+            >
+              {pendingStatus === s && !confirming && (
+                <Loader2 size={14} className="animate-spin" />
+              )}
+              {statusActionLabel(booking.status, s)}
+            </button>
+          );
+        })}
       </div>
+      {confirmBlocked &&
+        (actions.includes("confirmed") ||
+          (booking.status === "inquiry" && actions.includes("quoted"))) && (
+          <p className="mt-2 text-xs text-ink-soft">{confirmBlocked}</p>
+        )}
       {change.error && !confirming && (
         <p role="alert" className="mt-2 text-sm text-red-600">
           {change.error.message}
@@ -663,6 +683,7 @@ function BookingEditor({ booking }: { booking: BookingDetail }) {
   const nextDate = addDays(booking.startDate, days.length);
   const canDelete = booking.status === "inquiry" || booking.status === "quoted";
   const travellerGap = booking.adults + booking.children - travellers.length;
+  const approvalBlock = useApprovalBlock(booking);
 
   /** Re-price every line from today's rates (special prices stay). */
   function refreshRates() {
@@ -710,6 +731,9 @@ function BookingEditor({ booking }: { booking: BookingDetail }) {
                 </Link>
               )}
             </p>
+            <div className="mt-3">
+              <HandledBy booking={booking} />
+            </div>
           </div>
 
           <div className="flex shrink-0 flex-wrap gap-2">
@@ -746,7 +770,11 @@ function BookingEditor({ booking }: { booking: BookingDetail }) {
         </div>
 
         <div className="mt-5 border-t border-line pt-4">
-          <StatusActions booking={booking} disabled={dirty} />
+          <StatusActions
+            booking={booking}
+            disabled={dirty}
+            confirmBlocked={approvalBlock}
+          />
         </div>
       </div>
 
@@ -881,7 +909,12 @@ function BookingEditor({ booking }: { booking: BookingDetail }) {
 
         {/* Side column: quotes, payments, customer, travellers, documents */}
         <div className="space-y-6">
-          <QuotesPanel booking={booking} unsavedChanges={dirty} />
+          <ApprovalPanel booking={booking} unsavedChanges={dirty} />
+          <QuotesPanel
+            booking={booking}
+            unsavedChanges={dirty}
+            shareBlocked={approvalBlock}
+          />
           <PaymentsPanel booking={booking} />
 
           <section

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Check, ChevronDown, Loader2, Search, X } from "lucide-react";
+import { Check, Loader2, Search, X } from "lucide-react";
 import { Modal } from "../../hotel/ui/Modal";
 import { Field, ServerError, inputCls } from "../../shared/components/FormBits";
 import {
@@ -24,6 +24,13 @@ import {
 } from "../types/accounts";
 import { useUploadPaymentFiles } from "../hooks/usePaymentFiles";
 import { ReceiptPicker, UploadingList } from "./PaymentFiles";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/src/components/ui/select";
 
 const sizedInputCls = inputCls.replace(/\bw-full\b/, "").trim();
 const CURRENCIES = ["BTN", "USD", "INR", "EUR", "GBP", "AUD", "SGD", "JPY"];
@@ -518,25 +525,24 @@ export function SupplierPaymentDialog({
                   placeholder="0.00"
                   className={`${inputCls} min-w-0 flex-1 text-right text-lg font-semibold tabular-nums`}
                 />
-                <div className="relative shrink-0">
-                  <select
+                <Select
+                  value={currency}
+                  onValueChange={(value) => setCurrency(value)}
+                >
+                  <SelectTrigger
                     aria-label="Currency"
-                    value={currency}
-                    onChange={(e) => setCurrency(e.target.value)}
-                    className={`${sizedInputCls} w-24 appearance-none pr-8 font-mono font-semibold`}
+                    className={`${sizedInputCls} w-24 font-mono font-semibold`}
                   >
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
                     {CURRENCIES.map((c) => (
-                      <option key={c} value={c}>
+                      <SelectItem key={c} value={c}>
                         {c}
-                      </option>
+                      </SelectItem>
                     ))}
-                  </select>
-                  <ChevronDown
-                    size={14}
-                    aria-hidden="true"
-                    className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-ink-soft"
-                  />
-                </div>
+                  </SelectContent>
+                </Select>
               </div>
             </div>
 
@@ -572,25 +578,21 @@ export function SupplierPaymentDialog({
 
             <div className="grid gap-4 sm:grid-cols-2">
               <Field label="Method" htmlFor="sp-method">
-                <div className="relative">
-                  <select
-                    id="sp-method"
-                    value={method}
-                    onChange={(e) => setMethod(e.target.value as PaymentMethod)}
-                    className={`${inputCls} appearance-none pr-9`}
-                  >
+                <Select
+                  value={method}
+                  onValueChange={(value) => setMethod(value as PaymentMethod)}
+                >
+                  <SelectTrigger id="sp-method">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
                     {PAYMENT_METHODS.map((m) => (
-                      <option key={m.value} value={m.value}>
+                      <SelectItem key={m.value} value={m.value}>
                         {m.label}
-                      </option>
+                      </SelectItem>
                     ))}
-                  </select>
-                  <ChevronDown
-                    size={15}
-                    aria-hidden="true"
-                    className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-ink-soft"
-                  />
-                </div>
+                  </SelectContent>
+                </Select>
               </Field>
               <Field label="Paid on" htmlFor="sp-date">
                 <input

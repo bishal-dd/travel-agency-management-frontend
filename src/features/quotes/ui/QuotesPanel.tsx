@@ -165,9 +165,12 @@ function QuoteRow({
 export function QuotesPanel({
   booking,
   unsavedChanges,
+  shareBlocked = null,
 }: {
   booking: BookingDetail;
   unsavedChanges: boolean;
+  /** Why sharing is locked (staff waiting on approval), or null. */
+  shareBlocked?: string | null;
 }) {
   const { data: quotes = [], isPending, error } = useBookingQuotes(booking.id);
   const [shareOpen, setShareOpen] = useState(false);
@@ -191,13 +194,18 @@ export function QuotesPanel({
           <button
             type="button"
             onClick={() => setShareOpen(true)}
-            className="inline-flex h-8 items-center gap-1.5 rounded-full bg-ink px-3.5 text-sm font-semibold text-white hover:bg-lagoon-deep"
+            disabled={!!shareBlocked}
+            title={shareBlocked ?? undefined}
+            className="inline-flex h-8 items-center gap-1.5 rounded-full bg-ink px-3.5 text-sm font-semibold text-white hover:bg-lagoon-deep disabled:opacity-50 disabled:hover:bg-ink"
           >
             <Send size={13} />{" "}
             {quotes.length ? "Share new version" : "Share quote"}
           </button>
         )}
       </div>
+      {canShare && shareBlocked && (
+        <p className="mt-1 text-xs text-ink-soft">{shareBlocked}</p>
+      )}
 
       {isPending ? (
         <div className="mt-3 h-16 animate-pulse rounded-lg bg-mist" />

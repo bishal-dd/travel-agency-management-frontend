@@ -2,13 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import {
-  ChevronDown,
-  ChevronLeft,
-  ChevronRight,
-  Printer,
-  Search,
-} from "lucide-react";
+import { ChevronLeft, ChevronRight, Printer, Search } from "lucide-react";
 import { inputCls } from "../../shared/components/FormBits";
 import { formatDate, formatPrice } from "@/src/lib/format";
 import { usePaymentsList } from "../hooks/usePayments";
@@ -18,6 +12,13 @@ import {
   type PaymentMethod,
   methodLabel,
 } from "../types/payment";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/src/components/ui/select";
 
 const sizedInputCls = inputCls.replace(/\bw-full\b/, "").trim();
 
@@ -33,21 +34,15 @@ function SelectBox({
   children: React.ReactNode;
 }) {
   return (
-    <div className="relative">
-      <select
+    <Select value={value} onValueChange={(value) => onChange(value)}>
+      <SelectTrigger
         aria-label={label}
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        className={`${sizedInputCls} w-full appearance-none pr-9 sm:w-40`}
+        className={`${sizedInputCls} w-full sm:w-40`}
       >
-        {children}
-      </select>
-      <ChevronDown
-        size={15}
-        aria-hidden="true"
-        className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-ink-soft"
-      />
-    </div>
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent>{children}</SelectContent>
+    </Select>
   );
 }
 
@@ -166,11 +161,11 @@ export function PaymentsPage() {
             value={method}
             onChange={(v) => reset(setMethod)(v as PaymentMethod | "")}
           >
-            <option value="">All methods</option>
+            <SelectItem value="">All methods</SelectItem>
             {PAYMENT_METHODS.map((m) => (
-              <option key={m.value} value={m.value}>
+              <SelectItem key={m.value} value={m.value}>
                 {m.label}
-              </option>
+              </SelectItem>
             ))}
           </SelectBox>
           <SelectBox
@@ -178,9 +173,9 @@ export function PaymentsPage() {
             value={kind}
             onChange={(v) => reset(setKind)(v as PaymentKind | "")}
           >
-            <option value="">Payments &amp; refunds</option>
-            <option value="payment">Payments</option>
-            <option value="refund">Refunds</option>
+            <SelectItem value="">Payments &amp; refunds</SelectItem>
+            <SelectItem value="payment">Payments</SelectItem>
+            <SelectItem value="refund">Refunds</SelectItem>
           </SelectBox>
         </div>
         <label className="flex items-center gap-2 text-sm text-ink-soft">

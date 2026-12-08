@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { ChevronDown } from "lucide-react";
 import { Modal } from "../../hotel/ui/Modal";
 import {
   Field,
@@ -12,6 +11,13 @@ import {
 import { useUpdateBooking } from "../hooks/useUpdateBooking";
 import type { BookingDetail, UpdateBookingInput } from "../types/booking";
 import { addDays, formatDate, tripLength } from "./bookingUi";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/src/components/ui/select";
 
 const CURRENCIES = ["USD", "BTN", "INR", "EUR"];
 
@@ -184,23 +190,21 @@ export function EditBookingDialog({
               />
             </Field>
             <Field label="Currency" htmlFor="eb-currency">
-              <div className="relative">
-                <select
-                  id="eb-currency"
-                  value={currency}
-                  onChange={(e) => setCurrency(e.target.value)}
-                  className={`${inputCls} appearance-none pr-8`}
-                >
+              <Select
+                value={currency}
+                onValueChange={(value) => setCurrency(value)}
+              >
+                <SelectTrigger id="eb-currency">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
                   {[...new Set([currency, ...CURRENCIES])].map((c) => (
-                    <option key={c}>{c}</option>
+                    <SelectItem key={c} value={c}>
+                      {c}
+                    </SelectItem>
                   ))}
-                </select>
-                <ChevronDown
-                  size={14}
-                  aria-hidden="true"
-                  className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-ink-soft"
-                />
-              </div>
+                </SelectContent>
+              </Select>
             </Field>
           </div>
 

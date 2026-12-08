@@ -24,6 +24,13 @@ import {
   newLine,
 } from "./dayPlanState";
 import { useRooms } from "../../room/hooks/useRooms";
+import {
+  Select as SelectRoot,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/src/components/ui/select";
 
 /** inputCls without its w-full, for boxes with their own width (w-full would win and squash neighbours). */
 const sizedInputCls = inputCls.replace(/\bw-full\b/, "").trim();
@@ -76,21 +83,12 @@ function Select({
       >
         {label}
       </label>
-      <div className="relative">
-        <select
-          id={id}
-          value={value}
-          onChange={(e) => onChange(e.target.value)}
-          className={`${inputCls} appearance-none pr-9`}
-        >
-          {children}
-        </select>
-        <ChevronDown
-          size={15}
-          aria-hidden="true"
-          className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-ink-soft"
-        />
-      </div>
+      <SelectRoot value={value} onValueChange={(value) => onChange(value)}>
+        <SelectTrigger id={id}>
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>{children}</SelectContent>
+      </SelectRoot>
     </div>
   );
 }
@@ -238,12 +236,12 @@ function HotelFields({ line, set, pickers }: FieldProps) {
         value={line.hotelId}
         onChange={(v) => set({ hotelId: v, hotelRoomId: "" })}
       >
-        <option value="">Choose a hotel</option>
+        <SelectItem value="">Choose a hotel</SelectItem>
         {hotels.map((h) => (
-          <option key={h.id} value={h.id}>
+          <SelectItem key={h.id} value={h.id}>
             {h.name}
             {h.city ? ` · ${h.city}` : ""}
-          </option>
+          </SelectItem>
         ))}
       </Select>
       <Select
@@ -252,7 +250,7 @@ function HotelFields({ line, set, pickers }: FieldProps) {
         value={line.hotelRoomId}
         onChange={(v) => set({ hotelRoomId: v })}
       >
-        <option value="">
+        <SelectItem value="">
           {!line.hotelId
             ? "Choose a hotel first"
             : isLoading
@@ -260,12 +258,12 @@ function HotelFields({ line, set, pickers }: FieldProps) {
               : active.length === 0
                 ? "No room types — add them on the hotel page"
                 : "Choose a room type"}
-        </option>
+        </SelectItem>
         {active.map((r) => (
-          <option key={r.id} value={r.id}>
+          <SelectItem key={r.id} value={r.id}>
             {r.name}
             {r.ratePrice ? "" : " — no rate"}
-          </option>
+          </SelectItem>
         ))}
       </Select>
     </>
@@ -295,12 +293,12 @@ function VehicleFields({ line, set, pickers }: FieldProps) {
           set({ vehicleId: v, driverId: line.driverId || usual || "" });
         }}
       >
-        <option value="">Choose a vehicle</option>
+        <SelectItem value="">Choose a vehicle</SelectItem>
         {vehicles.map((v) => (
-          <option key={v.id} value={v.id}>
+          <SelectItem key={v.id} value={v.id}>
             {v.name}
             {v.registrationNumber ? ` (${v.registrationNumber})` : ""}
-          </option>
+          </SelectItem>
         ))}
       </Select>
       <Select
@@ -309,11 +307,11 @@ function VehicleFields({ line, set, pickers }: FieldProps) {
         value={line.driverId}
         onChange={(v) => set({ driverId: v })}
       >
-        <option value="">No driver</option>
+        <SelectItem value="">No driver</SelectItem>
         {drivers.map((d) => (
-          <option key={d.id} value={d.id}>
+          <SelectItem key={d.id} value={d.id}>
             {d.name}
-          </option>
+          </SelectItem>
         ))}
       </Select>
     </>
@@ -503,14 +501,14 @@ function LineRow({
               value={line.guideId}
               onChange={(v) => set({ guideId: v })}
             >
-              <option value="">Choose a guide</option>
+              <SelectItem value="">Choose a guide</SelectItem>
               {withSaved(pickers.guides, line.guideId, () => ({
                 id: line.guideId,
                 name: title ?? "Saved guide",
               })).map((g) => (
-                <option key={g.id} value={g.id}>
+                <SelectItem key={g.id} value={g.id}>
                   {g.name}
-                </option>
+                </SelectItem>
               ))}
             </Select>
           )}
@@ -521,14 +519,14 @@ function LineRow({
               value={line.serviceId}
               onChange={(v) => set({ serviceId: v })}
             >
-              <option value="">Choose a service</option>
+              <SelectItem value="">Choose a service</SelectItem>
               {withSaved(pickers.services, line.serviceId, () => ({
                 id: line.serviceId,
                 name: title ?? "Saved service",
               })).map((s) => (
-                <option key={s.id} value={s.id}>
+                <SelectItem key={s.id} value={s.id}>
                   {s.name}
-                </option>
+                </SelectItem>
               ))}
             </Select>
           )}

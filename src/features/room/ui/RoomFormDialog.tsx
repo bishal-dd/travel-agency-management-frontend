@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { ChevronDown, Loader2, Minus, Plus } from "lucide-react";
+import { Loader2, Minus, Plus } from "lucide-react";
 import { useCreateRoom } from "../hooks/useCreateRoom";
 import { useUpdateRoom } from "../hooks/useUpdateRoom";
 import type { CreateRoomPayload, Room, UpdateRoomPayload } from "../types/room";
@@ -9,6 +9,13 @@ import { Modal } from "../../hotel/ui/Modal";
 import { usePricingSettings } from "../../settings/hooks/usePricingSettings";
 import { describeMonths } from "../../settings/seasons";
 import { useSeasons } from "../../settings/hooks/useSeasons";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/src/components/ui/select";
 
 const ROOM_TYPES = [
   "Single",
@@ -479,25 +486,23 @@ export function RoomFormDialog({ open, onClose, hotelId, room }: Props) {
                   Leave low season empty if the price doesn&apos;t change.
                 </p>
               </div>
-              <div className="relative w-[6.5rem] shrink-0">
-                <select
-                  value={form.rateCurrency}
-                  onChange={(e) => setField("rateCurrency", e.target.value)}
-                  aria-label="Rate currency"
-                  className={`${inputCls} appearance-none pr-8`}
-                >
+              <Select
+                value={form.rateCurrency}
+                onValueChange={(value) => setField("rateCurrency", value)}
+              >
+                <SelectTrigger aria-label="Rate currency">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
                   {[...new Set([form.rateCurrency, ...RATE_CURRENCIES])].map(
                     (c) => (
-                      <option key={c}>{c}</option>
+                      <SelectItem key={c} value={c}>
+                        {c}
+                      </SelectItem>
                     ),
                   )}
-                </select>
-                <ChevronDown
-                  size={14}
-                  aria-hidden="true"
-                  className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-ink-soft"
-                />
-              </div>
+                </SelectContent>
+              </Select>
             </div>
 
             <div

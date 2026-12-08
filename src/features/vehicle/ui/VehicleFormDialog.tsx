@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { ChevronDown, Minus, Plus } from "lucide-react";
+import { Minus, Plus } from "lucide-react";
 import {
   ChipPicker,
   Field,
@@ -17,6 +17,13 @@ import { useUpdateVehicle } from "../hooks/useUpdateVehicle";
 import type { CreateVehicleInput, Vehicle } from "../types/vehicle";
 import { Driver } from "../../driver/types/driver";
 import { Modal } from "../../hotel/ui/Modal";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/src/components/ui/select";
 
 const VEHICLE_TYPES = ["Car", "SUV", "Van", "Hiace", "Coaster", "Bus"];
 
@@ -338,27 +345,23 @@ export function VehicleFormDialog({
               ) : undefined
             }
           >
-            <div className="relative">
-              <select
-                id="v-driver"
-                value={form.driverId}
-                onChange={(e) => setField("driverId", e.target.value)}
-                className={`${inputCls} appearance-none pr-9`}
-              >
-                <option value="">Unassigned</option>
+            <Select
+              value={form.driverId}
+              onValueChange={(value) => setField("driverId", value)}
+            >
+              <SelectTrigger id="v-driver">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="">Unassigned</SelectItem>
                 {driverOptions.map((d) => (
-                  <option key={d.id} value={d.id}>
+                  <SelectItem key={d.id} value={d.id}>
                     {d.name} · {d.phone}
                     {d.status === "inactive" ? " (inactive)" : ""}
-                  </option>
+                  </SelectItem>
                 ))}
-              </select>
-              <ChevronDown
-                size={15}
-                aria-hidden="true"
-                className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-ink-soft"
-              />
-            </div>
+              </SelectContent>
+            </Select>
           </Field>
 
           <div className="space-y-3 border-t border-line pt-5 sm:col-span-2">
@@ -374,30 +377,26 @@ export function VehicleFormDialog({
             </div>
             <div className="grid grid-cols-[6.5rem_1fr_1fr] gap-3">
               <Field label="Currency" htmlFor="v-rate-currency">
-                <div className="relative">
-                  <select
-                    id="v-rate-currency"
-                    value={form.rateCurrency || "BTN"}
-                    onChange={(e) => setField("rateCurrency", e.target.value)}
-                    className={`${inputCls} appearance-none pr-8`}
-                  >
+                <Select
+                  value={form.rateCurrency || "BTN"}
+                  onValueChange={(value) => setField("rateCurrency", value)}
+                >
+                  <SelectTrigger id="v-rate-currency">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
                     {[
                       ...new Set([
                         form.rateCurrency || "BTN",
                         ...RATE_CURRENCIES,
                       ]),
                     ].map((c) => (
-                      <option key={c} value={c}>
+                      <SelectItem key={c} value={c}>
                         {c}
-                      </option>
+                      </SelectItem>
                     ))}
-                  </select>
-                  <ChevronDown
-                    size={14}
-                    aria-hidden="true"
-                    className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-ink-soft"
-                  />
-                </div>
+                  </SelectContent>
+                </Select>
               </Field>
               <Field
                 label="Price"

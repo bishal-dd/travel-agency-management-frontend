@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { ChevronDown, Loader2, Plus, Trash2 } from "lucide-react";
+import { Loader2, Plus, Trash2 } from "lucide-react";
 import { Modal } from "../../hotel/ui/Modal";
 import { Field, ServerError, inputCls } from "../../shared/components/FormBits";
 import type { BookingDetail } from "../../bookings/types/booking";
@@ -19,6 +19,13 @@ import {
   type PaymentMethod,
 } from "../types/payment";
 import { todayIso } from "../../bookings/ui/bookingUi";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/src/components/ui/select";
 
 /** inputCls without its w-full, for boxes with their own width. */
 const sizedInputCls = inputCls.replace(/\bw-full\b/, "").trim();
@@ -192,25 +199,24 @@ export function RecordPaymentDialog({
                 placeholder="0.00"
                 className={`${inputCls} min-w-0 flex-1 text-right text-lg font-semibold tabular-nums`}
               />
-              <div className="relative shrink-0">
-                <select
+              <Select
+                value={currency}
+                onValueChange={(value) => setCurrency(value)}
+              >
+                <SelectTrigger
                   aria-label="Currency"
-                  value={currency}
-                  onChange={(e) => setCurrency(e.target.value)}
-                  className={`${sizedInputCls} w-24 appearance-none pr-8 font-mono font-semibold`}
+                  className={`${sizedInputCls} w-24 font-mono font-semibold`}
                 >
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
                   {currencies.map((c) => (
-                    <option key={c} value={c}>
+                    <SelectItem key={c} value={c}>
                       {c}
-                    </option>
+                    </SelectItem>
                   ))}
-                </select>
-                <ChevronDown
-                  size={14}
-                  aria-hidden="true"
-                  className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-ink-soft"
-                />
-              </div>
+                </SelectContent>
+              </Select>
             </div>
           </div>
 
@@ -246,25 +252,21 @@ export function RecordPaymentDialog({
 
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label="Method" htmlFor="pay-method">
-              <div className="relative">
-                <select
-                  id="pay-method"
-                  value={method}
-                  onChange={(e) => setMethod(e.target.value as PaymentMethod)}
-                  className={`${inputCls} appearance-none pr-9`}
-                >
+              <Select
+                value={method}
+                onValueChange={(value) => setMethod(value as PaymentMethod)}
+              >
+                <SelectTrigger id="pay-method">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
                   {PAYMENT_METHODS.map((m) => (
-                    <option key={m.value} value={m.value}>
+                    <SelectItem key={m.value} value={m.value}>
                       {m.label}
-                    </option>
+                    </SelectItem>
                   ))}
-                </select>
-                <ChevronDown
-                  size={15}
-                  aria-hidden="true"
-                  className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-ink-soft"
-                />
-              </div>
+                </SelectContent>
+              </Select>
             </Field>
             <Field
               label={isRefund ? "Refunded on" : "Received on"}
@@ -557,30 +559,26 @@ export function ScheduleDialog({
                 onChange={(e) => set(r.key, { dueDate: e.target.value })}
                 className={inputCls}
               />
-              <div className="relative">
-                <select
-                  aria-label="Type"
-                  value={r.mode}
-                  onChange={(e) =>
-                    set(r.key, {
-                      mode: e.target.value as DraftRow["mode"],
-                      value: "",
-                    })
-                  }
-                  className={`${inputCls} appearance-none pr-8`}
-                >
-                  <option value="percent">% of total</option>
-                  <option value="amount">Amount</option>
+              <Select
+                value={r.mode}
+                onValueChange={(value) =>
+                  set(r.key, {
+                    mode: value as DraftRow["mode"],
+                    value: "",
+                  })
+                }
+              >
+                <SelectTrigger aria-label="Type">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="percent">% of total</SelectItem>
+                  <SelectItem value="amount">Amount</SelectItem>
                   {i === rows.length - 1 && (
-                    <option value="balance">The balance</option>
+                    <SelectItem value="balance">The balance</SelectItem>
                   )}
-                </select>
-                <ChevronDown
-                  size={14}
-                  aria-hidden="true"
-                  className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-ink-soft"
-                />
-              </div>
+                </SelectContent>
+              </Select>
               {r.mode === "balance" ? (
                 <p className="text-right text-sm font-semibold tabular-nums text-ink">
                   {money(fromCents(amounts[i]!))}

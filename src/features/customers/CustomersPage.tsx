@@ -3,7 +3,6 @@
 import { useEffect, useState } from "react";
 import {
   Building2,
-  ChevronDown,
   Mail,
   MapPin,
   Phone,
@@ -26,6 +25,13 @@ import { useCustomers } from "./hooks/useCustomers";
 import { useDeleteCustomer } from "./hooks/useDeleteCustomer";
 import type { Customer, CustomerType } from "./types/customer";
 import { CustomerFormDialog } from "./ui/CustomerFormDialog";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/src/components/ui/select";
 
 const PAGE_SIZE = 20;
 
@@ -161,23 +167,24 @@ export function CustomersPage() {
             <label htmlFor="customer-type" className="sr-only">
               Customer type
             </label>
-            <select
-              id="customer-type"
+            <Select
               value={type}
-              onChange={(e) => changeType(e.target.value as TypeFilter)}
-              className="h-10 appearance-none rounded-full bg-mist pl-4 pr-9 text-sm font-semibold text-ink outline-none focus:ring-2 focus:ring-lagoon-deep/30"
+              onValueChange={(value) => changeType(value as TypeFilter)}
             >
-              {TYPE_OPTIONS.map((o) => (
-                <option key={o.value} value={o.value}>
-                  {o.label}
-                </option>
-              ))}
-            </select>
-            <ChevronDown
-              size={14}
-              aria-hidden="true"
-              className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-ink-soft"
-            />
+              <SelectTrigger
+                id="customer-type"
+                className="h-10 rounded-full bg-mist pl-4 w-auto border-0 pr-3 font-semibold"
+              >
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {TYPE_OPTIONS.map((o) => (
+                  <SelectItem key={o.value} value={o.value}>
+                    {o.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </div>
         </ListToolbar>
 

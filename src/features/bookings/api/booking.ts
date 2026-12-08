@@ -9,6 +9,7 @@ import type {
   BookingDetailResponse,
   BookingsResponse,
   BookingStatus,
+  BookingTeamMember,
   CreateBookingInput,
   GetBookingsParams,
   TravellerInput,
@@ -58,9 +59,51 @@ export function getBookings(
   if (params.sort) query.set("sort", params.sort);
   if (params.page) query.set("page", String(params.page));
   if (params.limit) query.set("limit", String(params.limit));
+  if (params.assignedTo) query.set("assignedTo", params.assignedTo);
+  if (params.approval) query.set("approval", params.approval);
 
   return send<BookingsResponse>("GET", `/bookings?${query.toString()}`);
 }
+
+// Who a booking can be assigned to / sent to for approval
+export const getBookingTeam = () =>
+  send<{ success: boolean; data: BookingTeamMember[] }>(
+    "GET",
+    "/bookings/team",
+  );
+
+// Handled by (owners and managers); null = nobody
+export const assignBooking = (bookingId: string, userId: string | null) =>
+  send<BookingDetailResponse>("PUT", `/bookings/${bookingId}/assignee`, {
+    userId,
+  });
+
+export const requestBookingApproval = (
+  bookingId: string,
+  approverId: string,
+  note: string,
+) =>
+  send<BookingDetailResponse>("POST", `/bookings/${bookingId}/approval`, {
+    approverId,
+    note,
+  });
+
+export const withdrawBookingApproval = (bookingId: string) =>
+  send<BookingDetailResponse>(
+    "POST",
+    `/bookings/${bookingId}/approval/withdraw`,
+  );
+
+export const respondToBookingApproval = (
+  bookingId: string,
+  decision: "approve" | "return",
+  note: string,
+) =>
+  send<BookingDetailResponse>(
+    "POST",
+    `/bookings/${bookingId}/approval/respond`,
+    { decision, note },
+  );
 
 // GET /bookings/:bookingId
 export const getBookingById = (bookingId: string) =>
