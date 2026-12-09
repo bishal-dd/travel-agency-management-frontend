@@ -160,6 +160,9 @@ export interface BookingDetail {
   items?: BookingItem[];
   /** Flights booked elsewhere and recorded here; their fares are in `totals`. */
   flights?: import("../../flights/types/flight").BookingFlight[];
+  /** Each hotel stay, vehicle and guide, and whether they've confirmed. */
+  suppliers?: import("../../confirmations/types").SupplierConfirmation[];
+  supplierProgress?: import("../../confirmations/types").ConfirmationProgress;
   totals?: BookingTotals;
   /** Sent by the fees backend; missing on older backends. */
   fees?: BookingFees;

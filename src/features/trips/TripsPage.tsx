@@ -46,6 +46,34 @@ function whenLabel(t: TripListItem, today: string | null) {
     : `Ended ${relativeDay(today, t.endDate)}`;
 }
 
+const addDaysIso = (iso: string, n: number) => {
+  const d = new Date(`${iso}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + n);
+  return d.toISOString().slice(0, 10);
+};
+
+/** "Suppliers 3/5"; red when something was declined or changed, or the trip is close. */
+function SupplierProgress({
+  progress,
+  startsSoon,
+}: {
+  progress: TripListItem["confirmations"];
+  startsSoon: boolean;
+}) {
+  if (!progress || progress.total === 0) return null;
+  const all = progress.confirmed === progress.total;
+  const warn = !all && (progress.attention > 0 || startsSoon);
+  return (
+    <p
+      className={`text-xs font-semibold tabular-nums ${all ? "text-emerald-700" : warn ? "text-red-600" : "text-ink-soft"}`}
+      title="Hotels, vehicles and guides that have confirmed"
+    >
+      Suppliers {progress.confirmed}/{progress.total}
+      {progress.attention > 0 && ` · ${progress.attention} to redo`}
+    </p>
+  );
+}
+
 function TripRow({ t, today }: { t: TripListItem; today: string | null }) {
   const sub = [
     t.reference,
@@ -93,6 +121,14 @@ function TripRow({ t, today }: { t: TripListItem; today: string | null }) {
       {/* Progress + nudge */}
       <div className="relative z-10 flex items-center justify-between gap-3 md:block md:space-y-2">
         <ChecklistProgress {...t.checklist} />
+        <SupplierProgress
+          progress={t.confirmations}
+          startsSoon={
+            t.phase === "upcoming" &&
+            !!today &&
+            t.startDate <= addDaysIso(today, 14)
+          }
+        />
         <StatusHintButton bookingId={t.bookingId} hint={t.statusHint} />
       </div>
     </li>
