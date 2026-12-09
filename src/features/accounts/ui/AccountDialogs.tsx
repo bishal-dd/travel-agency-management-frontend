@@ -1,5 +1,6 @@
 "use client";
 
+import { DatePicker } from "@/src/components/ui/date-picker";
 import { useEffect, useState } from "react";
 import { Check, Loader2, Search, X } from "lucide-react";
 import { Modal } from "../../hotel/ui/Modal";
@@ -595,12 +596,11 @@ export function SupplierPaymentDialog({
                 </Select>
               </Field>
               <Field label="Paid on" htmlFor="sp-date">
-                <input
+                <DatePicker
                   id="sp-date"
-                  type="date"
                   max={maxDate}
                   value={paidOn}
-                  onChange={(e) => setPaidOn(e.target.value)}
+                  onChange={(v) => setPaidOn(v)}
                   className={inputCls}
                 />
               </Field>

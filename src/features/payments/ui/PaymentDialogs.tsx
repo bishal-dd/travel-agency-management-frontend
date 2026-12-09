@@ -1,5 +1,6 @@
 "use client";
 
+import { DatePicker } from "@/src/components/ui/date-picker";
 import { useEffect, useMemo, useState } from "react";
 import { Loader2, Plus, Trash2 } from "lucide-react";
 import { Modal } from "../../hotel/ui/Modal";
@@ -272,12 +273,11 @@ export function RecordPaymentDialog({
               label={isRefund ? "Refunded on" : "Received on"}
               htmlFor="pay-date"
             >
-              <input
+              <DatePicker
                 id="pay-date"
-                type="date"
                 max={maxDate}
                 value={paidOn}
-                onChange={(e) => setPaidOn(e.target.value)}
+                onChange={(v) => setPaidOn(v)}
                 className={inputCls}
               />
             </Field>
@@ -552,11 +552,10 @@ export function ScheduleDialog({
                 placeholder="e.g. Deposit"
                 className={`${inputCls} col-span-2 sm:col-span-1`}
               />
-              <input
+              <DatePicker
                 aria-label="Due date"
-                type="date"
                 value={r.dueDate}
-                onChange={(e) => set(r.key, { dueDate: e.target.value })}
+                onChange={(v) => set(r.key, { dueDate: v })}
                 className={inputCls}
               />
               <Select

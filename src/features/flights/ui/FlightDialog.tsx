@@ -1,5 +1,6 @@
 "use client";
 
+import { DatePicker } from "@/src/components/ui/date-picker";
 import { useRef, useState, type FormEvent } from "react";
 import { Modal } from "../../hotel/ui/Modal";
 import {
@@ -433,12 +434,10 @@ export function FlightDialog({
               required
               error={errors.departureDate}
             >
-              <input
+              <DatePicker
                 id="flight-dep-date"
-                type="date"
                 value={form.departureDate}
-                onChange={(e) => {
-                  const v = e.target.value;
+                onChange={(v) => {
                   // Most flights land the same day: keep them together.
                   setForm((f) => ({
                     ...f,
@@ -470,12 +469,11 @@ export function FlightDialog({
               required
               error={errors.arrivalDate}
             >
-              <input
+              <DatePicker
                 id="flight-arr-date"
-                type="date"
                 value={form.arrivalDate}
                 min={form.departureDate}
-                onChange={(e) => set("arrivalDate", e.target.value)}
+                onChange={(v) => set("arrivalDate", v)}
                 aria-invalid={!!errors.arrivalDate}
                 className={inputCls}
               />
@@ -509,11 +507,10 @@ export function FlightDialog({
             htmlFor="flight-deadline"
             hint="Issue tickets by this date or the seats are released."
           >
-            <input
+            <DatePicker
               id="flight-deadline"
-              type="date"
               value={form.ticketingDeadline}
-              onChange={(e) => set("ticketingDeadline", e.target.value)}
+              onChange={(v) => set("ticketingDeadline", v)}
               className={inputCls}
             />
           </Field>

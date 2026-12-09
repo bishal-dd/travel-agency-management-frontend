@@ -1,5 +1,6 @@
 "use client";
 
+import { DatePicker } from "@/src/components/ui/date-picker";
 import { useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
@@ -186,11 +187,10 @@ function ActionForm({
                 />
               </Field>
               <Field id="paidon" label="Paid on">
-                <input
+                <DatePicker
                   id="paidon"
-                  type="date"
                   value={paidOn}
-                  onChange={(e) => setPaidOn(e.target.value)}
+                  onChange={(v) => setPaidOn(v)}
                   className={inputCls}
                   required
                 />
@@ -239,11 +239,10 @@ function ActionForm({
 
         {kind === "paid-until" && (
           <Field id="pu" label="Paid until" hint="Leave empty to clear it.">
-            <input
+            <DatePicker
               id="pu"
-              type="date"
               value={date}
-              onChange={(e) => setDate(e.target.value)}
+              onChange={(v) => setDate(v)}
               className={inputCls}
             />
           </Field>

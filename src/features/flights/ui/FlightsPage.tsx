@@ -1,5 +1,6 @@
 "use client";
 
+import { DatePicker } from "@/src/components/ui/date-picker";
 import { useState } from "react";
 import Link from "next/link";
 import {
@@ -222,22 +223,18 @@ export function FlightsPage() {
         </div>
         {range === "custom" && (
           <div className="flex items-center gap-2">
-            <input
-              type="date"
+            <DatePicker
               aria-label="From"
               value={custom.from}
-              onChange={(e) =>
-                setCustom((c) => ({ ...c, from: e.target.value }))
-              }
+              onChange={(v) => setCustom((c) => ({ ...c, from: v }))}
               className={`${inputCls} h-9 w-auto`}
             />
             <span className="text-ink-soft">to</span>
-            <input
-              type="date"
+            <DatePicker
               aria-label="To"
               value={custom.to}
               min={custom.from}
-              onChange={(e) => setCustom((c) => ({ ...c, to: e.target.value }))}
+              onChange={(v) => setCustom((c) => ({ ...c, to: v }))}
               className={`${inputCls} h-9 w-auto`}
             />
           </div>

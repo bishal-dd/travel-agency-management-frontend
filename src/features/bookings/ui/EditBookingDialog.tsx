@@ -1,5 +1,6 @@
 "use client";
 
+import { DatePicker } from "@/src/components/ui/date-picker";
 import { useEffect, useState } from "react";
 import { Modal } from "../../hotel/ui/Modal";
 import {
@@ -138,11 +139,10 @@ export function EditBookingDialog({
             error={errors.startDate}
             hint={dayCount ? "Every day's date moves with it." : undefined}
           >
-            <input
+            <DatePicker
               id="eb-start"
-              type="date"
               value={startDate}
-              onChange={(e) => changeStart(e.target.value)}
+              onChange={(v) => changeStart(v)}
               className={inputCls}
             />
           </Field>
@@ -153,12 +153,11 @@ export function EditBookingDialog({
             required
             error={errors.endDate}
           >
-            <input
+            <DatePicker
               id="eb-end"
-              type="date"
               min={minEnd || undefined}
               value={endDate}
-              onChange={(e) => setEndDate(e.target.value)}
+              onChange={(v) => setEndDate(v)}
               aria-invalid={!!errors.endDate}
               className={inputCls}
             />

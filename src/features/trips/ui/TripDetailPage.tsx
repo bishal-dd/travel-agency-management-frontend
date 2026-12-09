@@ -1,5 +1,6 @@
 "use client";
 
+import { DatePicker } from "@/src/components/ui/date-picker";
 import { ConfirmationsLink } from "../../confirmations/ConfirmationsLink";
 import { useBookingById } from "../../bookings/hooks/useBookingById";
 import { useEffect, useState } from "react";
@@ -574,10 +575,9 @@ function ChecklistPanel({ trip }: { trip: TripDetail }) {
           aria-label="New checklist item"
           className={`${sizedInputCls} min-w-0 flex-1 basis-48`}
         />
-        <input
-          type="date"
+        <DatePicker
           value={due}
-          onChange={(e) => setDue(e.target.value)}
+          onChange={(v) => setDue(v)}
           aria-label="Due date (optional)"
           className={`${sizedInputCls} w-36`}
         />

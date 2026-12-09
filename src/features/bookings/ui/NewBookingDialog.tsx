@@ -1,5 +1,6 @@
 "use client";
 
+import { DatePicker } from "@/src/components/ui/date-picker";
 import { startTransition, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Building2, Loader2, Search, User, X } from "lucide-react";
@@ -334,13 +335,12 @@ export function NewBookingDialog({
             required
             error={errors.startDate}
           >
-            <input
+            <DatePicker
               id="nb-start"
-              type="date"
               min={today || undefined}
               value={startDate}
-              onChange={(e) => {
-                setStartDate(e.target.value);
+              onChange={(v) => {
+                setStartDate(v);
                 clearError("startDate");
               }}
               aria-invalid={!!errors.startDate}
@@ -358,13 +358,12 @@ export function NewBookingDialog({
                 : "Leave empty to use the start date."
             }
           >
-            <input
+            <DatePicker
               id="nb-end"
-              type="date"
               min={autoEnd || startDate || undefined}
               value={endDate}
-              onChange={(e) => {
-                setEndDate(e.target.value);
+              onChange={(v) => {
+                setEndDate(v);
                 clearError("endDate");
               }}
               aria-invalid={!!errors.endDate}
