@@ -1,5 +1,7 @@
 "use client";
 
+import { ConfirmationsLink } from "../../confirmations/ConfirmationsLink";
+import { useBookingById } from "../../bookings/hooks/useBookingById";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import {
@@ -673,6 +675,8 @@ function GuestsPanel({ trip }: { trip: TripDetail }) {
 
 export function TripDetailPage({ bookingId }: { bookingId: string }) {
   const { data: trip, isPending, error } = useTrip(bookingId);
+  // Supplier confirmations come with the booking.
+  const { data: booking } = useBookingById(bookingId);
 
   if (isPending)
     return (
@@ -756,6 +760,10 @@ export function TripDetailPage({ bookingId }: { bookingId: string }) {
               bookingId={trip.bookingId}
               hint={trip.statusHint}
               size="md"
+            />
+            <ConfirmationsLink
+              bookingId={trip.bookingId}
+              progress={booking?.supplierProgress}
             />
             <Link
               href={bookingHref(trip.bookingId)}

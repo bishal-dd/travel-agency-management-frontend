@@ -29,7 +29,7 @@ import {
 
 /** Suggestions only: any airline or airport can be typed. */
 const AIRLINES = ["Drukair", "Bhutan Airlines"];
-const AIRPORTS = [
+export const AIRPORTS = [
   "PBH (Paro)",
   "DEL (Delhi)",
   "KTM (Kathmandu)",

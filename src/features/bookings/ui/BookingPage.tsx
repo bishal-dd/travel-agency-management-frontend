@@ -1,5 +1,6 @@
 "use client";
 
+import { ConfirmationsLink } from "../../confirmations/ConfirmationsLink";
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
@@ -738,6 +739,10 @@ function BookingEditor({ booking }: { booking: BookingDetail }) {
           </div>
 
           <div className="flex shrink-0 flex-wrap gap-2">
+            <ConfirmationsLink
+              bookingId={booking.id}
+              progress={booking.supplierProgress}
+            />
             {days.length > 0 && (
               <button
                 type="button"

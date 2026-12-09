@@ -35,6 +35,8 @@ export interface TripListItem extends Logistics {
   currentDay: number | null;
   crew: CrewMember[];
   checklist: { done: number; total: number; overdue: number };
+  /** Hotels, vehicles and guides confirmed (missing on older backends). */
+  confirmations?: import("../../confirmations/types").ConfirmationProgress;
   clashes: number;
 }
 
