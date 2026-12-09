@@ -10,6 +10,8 @@ import {
 import { downloadItineraryPdf } from "../api/booking";
 import type { BookingDetail } from "../types/booking";
 import type { BookingDraftDay } from "./bookingEditorState";
+import { addDays } from "./bookingUi";
+import { flightLine } from "../../flights/ui/flightUi";
 
 /** Customer-facing labels for what's used on a day; never prices. */
 function dayExtras(d: BookingDraftDay) {
@@ -54,7 +56,17 @@ export function BookingItineraryPreview({
   const name = tripName(booking.itinerary?.name || booking.title);
   const { data: source } = useItineraryById(booking.itineraryId ?? "");
 
-  const previewDays: PreviewDay[] = days.map((d) => ({
+  const flightsOn = (date: string) =>
+    (booking.flights ?? [])
+      .filter((f) => f.status !== "cancelled")
+      .filter((f) =>
+        f.kind === "arrival"
+          ? f.arrivalDate === date
+          : f.departureDate === date,
+      )
+      .map(flightLine);
+
+  const previewDays: PreviewDay[] = days.map((d, i) => ({
     key: d.key,
     title: d.title,
     destination: d.destination,
@@ -65,6 +77,7 @@ export function BookingItineraryPreview({
     hotel: d.suggestedHotel?.name ?? "",
     tableHotel: hotelOf(d),
     extras: dayExtras(d),
+    flights: flightsOn(addDays(booking.startDate, i)),
   }));
 
   return (

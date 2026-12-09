@@ -158,6 +158,8 @@ export interface BookingDetail {
   days: BookingDay[];
   /** Sent by the stage 2 backend (booking items); missing on older backends. */
   items?: BookingItem[];
+  /** Flights booked elsewhere and recorded here; their fares are in `totals`. */
+  flights?: import("../../flights/types/flight").BookingFlight[];
   totals?: BookingTotals;
   /** Sent by the fees backend; missing on older backends. */
   fees?: BookingFees;
@@ -230,6 +232,8 @@ export interface BookingTotals {
   byType: Partial<
     Record<BookingItemType, { price: string; cost: string; count: number }>
   >;
+  /** Flight fares (not cancelled), already included in price and cost. */
+  flights?: { price: string; cost: string; count: number };
 }
 
 type ItemMoney = {

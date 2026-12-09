@@ -8,6 +8,7 @@ import {
   Download,
   Loader2,
   MapPin,
+  Plane,
   Sparkles,
   Utensils,
   X,
@@ -39,6 +40,8 @@ export type PreviewDay = {
   tableHotel: string;
   /** "Private vehicle & driver", service names, … */
   extras: string[];
+  /** "Drukair KB 540 · DEL 07:15 – PBH 10:25" (bookings only). */
+  flights?: string[];
 };
 
 const ordinal = (n: number) => {
@@ -367,6 +370,20 @@ export function ItineraryPreview({
                             <MapPin size={13} aria-hidden="true" />{" "}
                             {d.destination}
                           </p>
+                        )}
+                        {d.flights && d.flights.length > 0 && (
+                          <ul className="mt-3 space-y-1 text-sm font-semibold text-ink">
+                            {d.flights.map((f) => (
+                              <li key={f} className="flex gap-2">
+                                <Plane
+                                  size={13}
+                                  className="mt-1 shrink-0 text-lagoon-deep"
+                                  aria-hidden="true"
+                                />
+                                {f}
+                              </li>
+                            ))}
+                          </ul>
                         )}
                         {d.description && (
                           <p className="mt-3 whitespace-pre-line text-sm leading-relaxed text-ink-soft">
