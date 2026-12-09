@@ -66,8 +66,19 @@ export function PricingSection({
     cost += cents(e.lineCost);
     if (e.lineCost == null) withoutCost += 1;
   }
+  // Flights are saved as soon as they're added, so they come from the booking.
+  const flights = (booking.flights ?? []).filter(
+    (f) => f.status !== "cancelled",
+  );
+  for (const f of flights) {
+    price += cents(f.lineTotal);
+    cost += cents(f.lineCost);
+    if (f.lineCost == null) withoutCost += 1;
+  }
   const lineCount =
-    days.reduce((n, d) => n + d.lines.length, 0) + extras.length;
+    days.reduce((n, d) => n + d.lines.length, 0) +
+    extras.length +
+    flights.length;
 
   // GST on the (possibly unsaved) trip price, at the booking's rate.
   const gst = booking.gst ?? null;
@@ -209,6 +220,33 @@ export function PricingSection({
                       </td>
                       <td className="px-5 py-2.5 text-right font-semibold tabular-nums text-ink">
                         {money(e.lineTotal)}
+                      </td>
+                    </tr>
+                  ))}
+                  {flights.map((f) => (
+                    <tr key={f.id}>
+                      <th
+                        scope="row"
+                        className="px-5 py-2.5 text-left font-normal"
+                      >
+                        <span className="font-semibold text-ink">Flight</span>{" "}
+                        <span className="text-ink-soft">
+                          · {f.flightNumber} {f.fromAirport} → {f.toAirport} ·{" "}
+                          {f.passengerCount} × {money(f.farePrice)}
+                        </span>
+                      </th>
+                      <td className="px-3 py-2.5 text-right tabular-nums text-ink-soft">
+                        {f.lineCost != null ? money(f.lineCost) : "—"}
+                      </td>
+                      <td className="px-3 py-2.5 text-right tabular-nums text-ink-soft">
+                        {f.lineCost != null
+                          ? money(
+                              fromCents(cents(f.lineTotal) - cents(f.lineCost)),
+                            )
+                          : "—"}
+                      </td>
+                      <td className="px-5 py-2.5 text-right font-semibold tabular-nums text-ink">
+                        {money(f.lineTotal)}
                       </td>
                     </tr>
                   ))}

@@ -70,6 +70,7 @@ import { ApprovalPanel, HandledBy, useApprovalBlock } from "./BookingApproval";
 import { PricingSection } from "./PricingSection";
 import { DayPlan, type PlanPickers } from "./DayPlan";
 import { TripCrewBar } from "./TripCrewBar";
+import { FlightsSection } from "../../flights/ui/FlightsSection";
 import {
   type LinePrice,
   type LineTotals,
@@ -1045,6 +1046,9 @@ function BookingEditor({ booking }: { booking: BookingDetail }) {
           />
         </div>
       </div>
+
+      {/* Flights booked elsewhere; saved straight away. */}
+      <FlightsSection booking={booking} />
 
       {/* Trip totals, from the day plans above (including unsaved changes). */}
       <PricingSection

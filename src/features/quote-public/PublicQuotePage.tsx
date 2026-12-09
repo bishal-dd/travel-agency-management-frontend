@@ -12,6 +12,7 @@ import {
   Download,
   Loader2,
   MapPin,
+  Plane,
   Sparkles,
   Users,
   Utensils,
@@ -441,6 +442,20 @@ export function PublicQuotePage() {
                     )}
                   </div>
 
+                  {d.flights && d.flights.length > 0 && (
+                    <ul className="mt-3 space-y-1 text-sm font-semibold text-ink">
+                      {d.flights.map((f) => (
+                        <li key={f} className="flex gap-2">
+                          <Plane
+                            size={13}
+                            className="mt-1 shrink-0 text-lagoon-deep"
+                            aria-hidden="true"
+                          />
+                          {f}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
                   {d.description && (
                     <p className="mt-3 text-sm leading-relaxed text-ink-soft">
                       {d.description}

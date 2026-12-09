@@ -35,6 +35,8 @@ export interface QuoteSnapshot {
     transport: boolean;
     guide: boolean;
     extras: string[];
+    /** Missing on quotes sent before flights existed. */
+    flights?: string[];
     price: string | null;
   }[];
   inclusions: string[];

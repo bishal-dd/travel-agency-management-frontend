@@ -19,6 +19,7 @@ import {
   Plane,
   Route,
   Ticket,
+  TicketsPlane,
   Users,
   UsersRound,
   Receipt,
@@ -123,6 +124,12 @@ const nav: NavItem[] = [
     href: "/dashboard/trips",
     icon: Plane,
     needs: { operation: ["read"] },
+  },
+  {
+    label: "Flights",
+    href: "/dashboard/flights",
+    icon: TicketsPlane,
+    needs: { booking: ["read"] },
   },
   {
     label: "Payments",
