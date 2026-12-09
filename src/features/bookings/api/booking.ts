@@ -15,6 +15,7 @@ import type {
   TravellerInput,
   UpdateBookingInput,
 } from "../types/booking";
+import { downloadFile } from "@/src/lib/download";
 
 const BACKEND_URL = process.env.NEXT_PUBLIC_BACKEND_URL;
 
@@ -212,27 +213,13 @@ export function getDefaultPrice(
 }
 
 // GET /bookings/:id/itinerary-pdf: the customer itinerary as a PDF (no prices)
-export async function downloadItineraryPdf(
+export function downloadItineraryPdf(
   bookingId: string,
   filename: string,
   format: "detailed" | "brief" = "detailed",
 ) {
-  const res = await fetch(
+  return downloadFile(
     `${BACKEND_URL}/bookings/${bookingId}/itinerary-pdf?format=${format}`,
-    {
-      credentials: "include",
-    },
+    filename,
   );
-  if (!res.ok) {
-    const result = await res.json().catch(() => null);
-    throw new Error(result?.message || "Couldn't create the PDF");
-  }
-  const url = URL.createObjectURL(await res.blob());
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = filename;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
