@@ -1,3 +1,4 @@
+import { downloadFile } from "@/src/lib/download";
 import type { BookingDetailResponse } from "../bookings/types/booking";
 import type { ConfirmationInput } from "./types";
 
@@ -23,4 +24,12 @@ export async function saveConfirmation(
     throw new Error(detail ? `${message}: ${detail}` : message);
   }
   return result as BookingDetailResponse;
+}
+
+/** The confirmation sheet as a PDF (no prices). */
+export function downloadConfirmationsPdf(bookingId: string, reference: string) {
+  return downloadFile(
+    `${BACKEND_URL}/bookings/${bookingId}/confirmations-pdf`,
+    `${reference}-service-confirmations.pdf`,
+  );
 }

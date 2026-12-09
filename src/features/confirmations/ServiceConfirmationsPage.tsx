@@ -3,7 +3,8 @@
 import { useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { AlertTriangle, ArrowLeft, Mail, Phone } from "lucide-react";
+import { AlertTriangle, ArrowLeft, Download, Mail, Phone } from "lucide-react";
+import { downloadConfirmationsPdf } from "./api";
 import { useBookingById } from "../bookings/hooks/useBookingById";
 import type { BookingDetail } from "../bookings/types/booking";
 import {
@@ -80,20 +81,23 @@ export function ServiceConfirmationsPage() {
               {formatDateRange(booking.startDate, booking.endDate)}
             </p>
           </div>
-          {progress && progress.total > 0 && (
-            <p
-              className={`text-sm font-semibold tabular-nums ${
-                progress.confirmed === progress.total
-                  ? "text-emerald-700"
-                  : progress.attention > 0
-                    ? "text-red-600"
-                    : "text-ink-soft"
-              }`}
-            >
-              {progress.confirmed} of {progress.total} confirmed
-              {progress.attention > 0 && ` · ${progress.attention} to redo`}
-            </p>
-          )}
+          <div className="flex flex-wrap items-center gap-3">
+            {progress && progress.total > 0 && (
+              <p
+                className={`text-sm font-semibold tabular-nums ${
+                  progress.confirmed === progress.total
+                    ? "text-emerald-700"
+                    : progress.attention > 0
+                      ? "text-red-600"
+                      : "text-ink-soft"
+                }`}
+              >
+                {progress.confirmed} of {progress.total} confirmed
+                {progress.attention > 0 && ` · ${progress.attention} to redo`}
+              </p>
+            )}
+            <DownloadButton booking={booking} />
+          </div>
         </div>
       </div>
 
@@ -128,6 +132,41 @@ export function ServiceConfirmationsPage() {
           supplier={editing}
           onClose={() => setEditing(null)}
         />
+      )}
+    </div>
+  );
+}
+
+function DownloadButton({ booking }: { booking: BookingDetail }) {
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState<string | null>(null);
+  return (
+    <div className="flex flex-col items-end">
+      <button
+        type="button"
+        disabled={busy}
+        onClick={async () => {
+          setBusy(true);
+          setFailed(null);
+          try {
+            await downloadConfirmationsPdf(booking.id, booking.reference);
+          } catch (e) {
+            setFailed(
+              e instanceof Error ? e.message : "Couldn't create the PDF",
+            );
+          } finally {
+            setBusy(false);
+          }
+        }}
+        className="inline-flex h-9 items-center gap-1.5 rounded-full bg-ink px-4 text-sm font-semibold text-white hover:bg-lagoon-deep disabled:opacity-60"
+      >
+        <Download size={15} aria-hidden="true" />
+        {busy ? "Preparing…" : "Download PDF"}
+      </button>
+      {failed && (
+        <p role="alert" className="mt-1 text-xs text-red-600">
+          {failed}
+        </p>
       )}
     </div>
   );
@@ -245,6 +284,12 @@ function StatusButton({
   );
 }
 
+/** Same hotel stays on two nights (none counts as different). */
+const sameStays = (a: SupplierConfirmation[], b: SupplierConfirmation[]) =>
+  a.length > 0 &&
+  a.length === b.length &&
+  a.every((h, i) => h.key === b[i]!.key);
+
 function DayTable({
   booking,
   onEdit,
@@ -259,6 +304,10 @@ function DayTable({
   const arrival = flights.find((f) => f.kind === "arrival");
   const departure = flights.find((f) => f.kind === "departure");
   const days = booking.days;
+  // Hotels whose stay covers each night.
+  const tonightOf = days.map((d) =>
+    hotels.filter((h) => h.startDate <= d.date && d.date < h.endDate),
+  );
   const stay = (d: (typeof days)[number]) =>
     d.overnightLocation || d.destination || null;
 
@@ -287,6 +336,16 @@ function DayTable({
           </thead>
           <tbody>
             {days.map((d, i) => {
+              const tonight = tonightOf[i]!;
+              // Later nights of the same stay are covered by the first
+              // night's cells, which span them.
+              const continued = i > 0 && sameStays(tonightOf[i - 1]!, tonight);
+              let span = 1;
+              while (
+                i + span < days.length &&
+                sameStays(tonight, tonightOf[i + span]!)
+              )
+                span++;
               const last = i === days.length - 1;
               const from =
                 i === 0
@@ -296,10 +355,6 @@ function DayTable({
                   : stay(days[i - 1]!);
               const to =
                 last && departure ? placeOf(departure.toAirport) : stay(d);
-              // Hotels whose stay covers this night.
-              const tonight = hotels.filter(
-                (h) => h.startDate <= d.date && d.date < h.endDate,
-              );
               return (
                 <tr key={d.id}>
                   <td className={`${td} whitespace-nowrap text-ink`}>
@@ -310,38 +365,43 @@ function DayTable({
                   <td className={`${td} text-ink`}>
                     {last && days.length > 1 ? "Departure" : d.title}
                   </td>
-                  <td className={td}>
-                    {tonight.length === 0 ? (
-                      <span className="text-ink-soft">
-                        {last ? "—" : "No hotel"}
-                      </span>
-                    ) : (
+                  {!continued && (
+                    <td className={td} rowSpan={span}>
+                      {tonight.length === 0 ? (
+                        <span className="text-ink-soft">
+                          {last ? "—" : "No hotel"}
+                        </span>
+                      ) : (
+                        <ul className="space-y-1.5">
+                          {tonight.map((h) => (
+                            <li key={h.key}>
+                              <p className="font-medium text-ink">{h.name}</p>
+                              <p className="text-xs text-ink-soft">
+                                {[
+                                  `${h.length} night${h.length === 1 ? "" : "s"}`,
+                                  h.details.join(", "),
+                                  h.reference && `#${h.reference}`,
+                                ]
+                                  .filter(Boolean)
+                                  .join(" · ")}
+                              </p>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                    </td>
+                  )}
+                  {!continued && (
+                    <td className={td} rowSpan={span}>
                       <ul className="space-y-1.5">
                         {tonight.map((h) => (
-                          <li key={h.key}>
-                            <p className="font-medium text-ink">{h.name}</p>
-                            <p className="text-xs text-ink-soft">
-                              {[
-                                h.details.join(", "),
-                                h.reference && `#${h.reference}`,
-                              ]
-                                .filter(Boolean)
-                                .join(" · ")}
-                            </p>
+                          <li key={h.key} className="min-h-[2.5rem]">
+                            <StatusButton supplier={h} onEdit={onEdit} />
                           </li>
                         ))}
                       </ul>
-                    )}
-                  </td>
-                  <td className={td}>
-                    <ul className="space-y-1.5">
-                      {tonight.map((h) => (
-                        <li key={h.key} className="min-h-[2.5rem]">
-                          <StatusButton supplier={h} onEdit={onEdit} />
-                        </li>
-                      ))}
-                    </ul>
-                  </td>
+                    </td>
+                  )}
                 </tr>
               );
             })}
