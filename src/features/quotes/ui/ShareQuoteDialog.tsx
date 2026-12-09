@@ -1,5 +1,6 @@
 "use client";
 
+import { DatePicker } from "@/src/components/ui/date-picker";
 import { useEffect, useState } from "react";
 import {
   AlertTriangle,
@@ -447,12 +448,11 @@ export function ShareQuoteDialog({
             {moreOpen && (
               <div className="space-y-4 border-t border-line px-4 py-4">
                 <Field label="Valid until" htmlFor="quote-valid">
-                  <input
+                  <DatePicker
                     id="quote-valid"
-                    type="date"
                     min={minDate}
                     value={validUntil}
-                    onChange={(e) => setValidUntil(e.target.value)}
+                    onChange={(v) => setValidUntil(v)}
                     className={inputCls}
                   />
                 </Field>

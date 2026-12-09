@@ -116,14 +116,9 @@ function briefRows(days: PreviewDay[]) {
     const last = i === days.length - 1;
     const destination = d.destination.trim();
     const to = d.overnightLocation.trim() || (last ? "Departure" : destination);
-    // "Paro - Thimphu" from Paro to Thimphu passes through nothing else.
-    const via = uniquePlaces([destination])
-      .filter((p) => p !== from && p !== to)
-      .join(", ");
     const row = {
       key: d.key,
       from,
-      via,
       to,
       activity: d.title,
       stay: d.tableHotel,
@@ -222,7 +217,6 @@ export function ItineraryPreview({
     "Day",
     ...(startDate ? ["Date"] : []),
     "From",
-    "Via",
     "To",
     "Activity",
     "Accommodation",
@@ -528,7 +522,6 @@ export function ItineraryPreview({
                         </td>
                       )}
                       <td className="border border-line px-3 py-2">{r.from}</td>
-                      <td className="border border-line px-3 py-2">{r.via}</td>
                       <td className="border border-line px-3 py-2">{r.to}</td>
                       <td className="border border-line px-3 py-2">
                         {r.activity}

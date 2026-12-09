@@ -1,5 +1,6 @@
 "use client";
 
+import { DatePicker } from "@/src/components/ui/date-picker";
 import { useEffect, useMemo, useState } from "react";
 import {
   AlertTriangle,
@@ -474,13 +475,12 @@ export function BookingItemDialog({
     max?: string,
   ) => (
     <Field label={label} htmlFor={`bi-${id}`} required error={errors[id]}>
-      <input
+      <DatePicker
         id={`bi-${id}`}
-        type="date"
         min={min}
         max={max}
         value={form[id]}
-        onChange={(e) => set(id, e.target.value)}
+        onChange={(v) => set(id, v)}
         aria-invalid={!!errors[id]}
         className={inputCls}
       />

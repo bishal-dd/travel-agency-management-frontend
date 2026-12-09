@@ -1,5 +1,6 @@
 "use client";
 
+import { DatePicker } from "@/src/components/ui/date-picker";
 import { ConfirmationsLink } from "../../confirmations/ConfirmationsLink";
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
@@ -366,13 +367,14 @@ function TravellerRow({
           <label htmlFor={id("dob")} className={label}>
             Date of birth
           </label>
-          <input
+          <DatePicker
             id={id("dob")}
-            type="date"
             value={t.dateOfBirth}
-            onChange={set("dateOfBirth")}
+            onChange={(v) => onChange({ ...t, dateOfBirth: v })}
+            yearPicker
+            noFuture
             disabled={readOnly}
-            className={`${field} px-2 tabular-nums ${t.dateOfBirth ? "" : "text-ink-soft"}`}
+            className={`${field} px-2`}
           />
         </div>
         <div className="col-span-2">

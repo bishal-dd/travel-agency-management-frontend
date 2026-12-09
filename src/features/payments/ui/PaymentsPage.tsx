@@ -1,5 +1,6 @@
 "use client";
 
+import { DatePicker } from "@/src/components/ui/date-picker";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { ChevronLeft, ChevronRight, Printer, Search } from "lucide-react";
@@ -138,20 +139,18 @@ export function PaymentsPage() {
           />
         </div>
         <div className="flex items-center gap-2">
-          <input
-            type="date"
+          <DatePicker
             aria-label="From"
             value={from}
-            onChange={(e) => reset(setFrom)(e.target.value)}
+            onChange={(v) => reset(setFrom)(v)}
             className={`${sizedInputCls} w-full sm:w-40`}
           />
           <span className="text-sm text-ink-soft">to</span>
-          <input
-            type="date"
+          <DatePicker
             aria-label="To"
             value={to}
             min={from || undefined}
-            onChange={(e) => reset(setTo)(e.target.value)}
+            onChange={(v) => reset(setTo)(v)}
             className={`${sizedInputCls} w-full sm:w-40`}
           />
         </div>

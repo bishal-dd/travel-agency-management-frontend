@@ -1,5 +1,6 @@
 "use client";
 
+import { DatePicker } from "@/src/components/ui/date-picker";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
@@ -151,25 +152,19 @@ function PeriodPicker({
       </div>
       {preset === "custom" ? (
         <div className="flex items-center gap-2">
-          <input
-            type="date"
+          <DatePicker
             aria-label="From"
             value={period.from}
             max={period.to}
-            onChange={(e) =>
-              e.target.value && onCustom({ ...period, from: e.target.value })
-            }
+            onChange={(v) => v && onCustom({ ...period, from: v })}
             className={`${sizedInputCls} w-full sm:w-40`}
           />
           <span className="text-sm text-ink-soft">to</span>
-          <input
-            type="date"
+          <DatePicker
             aria-label="To"
             value={period.to}
             min={period.from}
-            onChange={(e) =>
-              e.target.value && onCustom({ ...period, to: e.target.value })
-            }
+            onChange={(v) => v && onCustom({ ...period, to: v })}
             className={`${sizedInputCls} w-full sm:w-40`}
           />
         </div>
