@@ -7,6 +7,7 @@ import type {
   ItineraryResponse,
   UpdateItineraryInput,
 } from "../types/itinerary";
+import { downloadFile } from "@/src/lib/download";
 
 const BACKEND_URL = process.env.NEXT_PUBLIC_BACKEND_URL;
 
@@ -123,4 +124,16 @@ export async function deleteItinerary(
   });
 
   return handleResponse<{ message: string }>(res);
+}
+
+// GET /itineraries/:id/pdf: the itinerary as a customer PDF (no prices, no dates)
+export function downloadItineraryTemplatePdf(
+  itineraryId: string,
+  filename: string,
+  format: "detailed" | "brief" = "detailed",
+) {
+  return downloadFile(
+    `${BACKEND_URL}/itineraries/${itineraryId}/pdf?format=${format}`,
+    filename,
+  );
 }

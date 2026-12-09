@@ -9,6 +9,7 @@ import {
   ArrowLeft,
   ArrowUp,
   BedDouble,
+  Eye,
   Loader2,
   MapPin,
   Pencil,
@@ -28,6 +29,13 @@ import { TagInput } from "../../shared/components/TagInput";
 import { useItineraryById } from "../hooks/useItineraryById";
 import { useSaveItineraryDays } from "../hooks/useSaveItineraryDays";
 import { useUpdateItinerary } from "../hooks/useUpdateItinerary";
+import { downloadItineraryTemplatePdf } from "../api/itinerary";
+import {
+  ItineraryPreview,
+  fileSlug,
+  tripLengthText,
+  tripName,
+} from "./ItineraryPreview";
 import type { ItineraryDetail } from "../types/itinerary";
 
 import { DayFormDialog } from "./DayFormDialog";
@@ -257,6 +265,7 @@ function Editor({ itinerary }: { itinerary: ItineraryDetail }) {
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [nameError, setNameError] = useState<string>();
+  const [previewOpen, setPreviewOpen] = useState(false);
 
   const overviewDirty = !sameOverview(overview, overviewFrom(base));
   const daysDirty = !sameDays(days, daysFrom(base));
@@ -353,6 +362,15 @@ function Editor({ itinerary }: { itinerary: ItineraryDetail }) {
             {overview.name.trim() || "Untitled itinerary"}
           </h1>
           <StatusBadge status={overview.status} />
+          {days.length > 0 && (
+            <button
+              type="button"
+              onClick={() => setPreviewOpen(true)}
+              className="ml-auto inline-flex h-9 items-center gap-1.5 rounded-full px-4 text-sm font-semibold text-ink ring-1 ring-inset ring-line hover:ring-ink/40"
+            >
+              <Eye size={15} aria-hidden="true" /> Preview
+            </button>
+          )}
         </div>
         <p className="text-sm text-ink-soft">
           {[formatLength(days.length), overview.destinations.join(" · ")]
@@ -537,6 +555,40 @@ function Editor({ itinerary }: { itinerary: ItineraryDetail }) {
           </Field>
         </aside>
       </div>
+
+      <ItineraryPreview
+        open={previewOpen}
+        onClose={() => setPreviewOpen(false)}
+        documentTitle={overview.name.trim() || "Itinerary"}
+        name={tripName(overview.name.trim() || "Untitled itinerary")}
+        startDate={null}
+        customerName={null}
+        description={overview.description || null}
+        inclusions={overview.inclusions}
+        exclusions={overview.exclusions}
+        days={days.map((d) => ({
+          key: d.key,
+          title: d.title,
+          destination: d.destination,
+          description: d.description,
+          activities: d.activities,
+          meals: d.meals,
+          overnightLocation: d.overnightLocation,
+          hotel: d.suggestedHotel?.name ?? "",
+          tableHotel: d.suggestedHotel?.name ?? "",
+          extras: d.services.map((x) => x.service.name),
+        }))}
+        unsavedChanges={dirty}
+        saveFirstHint="Save the itinerary first"
+        onDownload={(format) => {
+          const name = tripName(base.name);
+          return downloadItineraryTemplatePdf(
+            base.id,
+            `${fileSlug([name, tripLengthText(base.days.length), format === "brief" ? "brief" : ""].filter(Boolean).join(" ")) || "itinerary"}.pdf`,
+            format,
+          );
+        }}
+      />
 
       <DayFormDialog
         open={!!editing}
