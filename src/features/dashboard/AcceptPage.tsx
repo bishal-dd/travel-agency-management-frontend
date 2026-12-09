@@ -1,5 +1,6 @@
 "use client";
 
+import { rememberSignedIn } from "@/src/lib/signedInHint";
 import {
   Suspense,
   useEffect,
@@ -328,6 +329,7 @@ function AcceptInvitation() {
         setActionError("Unable to sign out. Please try again.");
         return;
       }
+      rememberSignedIn(false);
       router.replace(authLink(ROUTES.signIn, invitationId));
     } catch {
       setActionError("Unable to sign out. Please try again.");

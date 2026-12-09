@@ -1,5 +1,6 @@
 "use client";
 
+import { rememberSignedIn } from "@/src/lib/signedInHint";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
@@ -82,6 +83,12 @@ export function useAgencyDashboard() {
     }
   }
 
+  // Note that this browser is signed in, so the home page can skip straight
+  // to the dashboard without flashing.
+  useEffect(() => {
+    if (!isSessionPending) rememberSignedIn(!!session);
+  }, [isSessionPending, session]);
+
   // Keep the last-used agency up to date (e.g. after accepting an invitation).
   useEffect(() => {
     if (activeOrganization?.id) rememberAgency(activeOrganization.id);
@@ -123,6 +130,7 @@ export function useAgencyDashboard() {
 
     try {
       const { error } = await authClient.signOut();
+      if (!error) rememberSignedIn(false);
 
       if (error) {
         setIsSigningOut(false);

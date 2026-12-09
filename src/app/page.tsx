@@ -1,3 +1,4 @@
+import { RedirectIfSignedIn } from "@/src/features/auth/RedirectIfSignedIn";
 import { Benefits } from "../features/landing-page/ui/Benefits";
 import { CallToAction } from "../features/landing-page/ui/CallToAction";
 import { Features } from "../features/landing-page/ui/Features";
@@ -11,19 +12,21 @@ import { TrustedBy } from "../features/landing-page/ui/TrustedBy";
 
 export default function Home() {
   return (
-    <>
-      <Navbar />
-      <main>
-        <Hero />
-        {/* <TrustedBy /> */}
-        <Features />
-        <ProductPreview />
-        <Benefits />
-        <HowItWorks />
-        {/* <Testimonials /> */}
-        <CallToAction />
-      </main>
-      <Footer />
-    </>
+    <RedirectIfSignedIn>
+      <>
+        <Navbar />
+        <main>
+          <Hero />
+          {/* <TrustedBy /> */}
+          <Features />
+          <ProductPreview />
+          <Benefits />
+          <HowItWorks />
+          {/* <Testimonials /> */}
+          <CallToAction />
+        </main>
+        <Footer />
+      </>
+    </RedirectIfSignedIn>
   );
 }

@@ -1,5 +1,6 @@
 "use client";
 
+import { rememberSignedIn } from "@/src/lib/signedInHint";
 import {
   Suspense,
   useCallback,
@@ -276,6 +277,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
     setSigningOut(true);
     try {
       await authClient.signOut();
+      rememberSignedIn(false);
     } finally {
       queryClient.clear();
       window.location.replace("/sign-in");
