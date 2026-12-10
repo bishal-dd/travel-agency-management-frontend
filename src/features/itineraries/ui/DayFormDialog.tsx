@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Minus, Plus, Search, X } from "lucide-react";
 import { Modal } from "../../hotel/ui/Modal";
 import { useHotels } from "../../hotel/hooks/useHotels";
@@ -11,6 +11,7 @@ import { TagInput } from "../../shared/components/TagInput";
 import { DESTINATIONS, MEALS } from "../constants/itinerary";
 import { Meal } from "../types/itinerary";
 import { DraftDay } from "../utils/editorState";
+import { DayPhotos } from "./DayPhotos";
 import {
   Select,
   SelectContent,
@@ -33,6 +34,8 @@ type Props = {
   withServices?: boolean;
   /** Shown under the title, e.g. the booking day's date. */
   subtitle?: string;
+  /** Open scrolled to the photos (from a thumbnail) instead of the title. */
+  focusPhotos?: boolean;
 };
 
 /** Edits one day in memory. Nothing is sent to the server until the editor's Save. */
@@ -44,10 +47,13 @@ export function DayFormDialog({
   onSave,
   withServices = true,
   subtitle = "Changes are kept until you save the itinerary.",
+  focusPhotos = false,
 }: Props) {
+  const photosRef = useRef<HTMLDivElement>(null);
   const [day, setDay] = useState<DraftDay | null>(initial);
   const [titleError, setTitleError] = useState<string>();
   const [serviceQuery, setServiceQuery] = useState("");
+  const [uploading, setUploading] = useState(false);
 
   const { hotels } = useHotels({ status: "active", limit: PICKER_LIMIT });
   const { services } = useServices({ status: "active", limit: PICKER_LIMIT });
@@ -58,6 +64,17 @@ export function DayFormDialog({
     setTitleError(undefined);
     setServiceQuery("");
   }, [open, initial]);
+
+  // Opened from a thumbnail: bring the photos into view and focus them.
+  useEffect(() => {
+    if (!open || !focusPhotos) return;
+    const id = requestAnimationFrame(() => {
+      const el = photosRef.current;
+      el?.scrollIntoView({ block: "center" });
+      el?.querySelector<HTMLElement>("button")?.focus({ preventScroll: true });
+    });
+    return () => cancelAnimationFrame(id);
+  }, [open, focusPhotos]);
 
   const pickedIds = useMemo(
     () => new Set(day?.services.map((s) => s.service.id)),
@@ -138,7 +155,7 @@ export function DayFormDialog({
           >
             <input
               id="day-title"
-              autoFocus
+              autoFocus={!focusPhotos}
               value={day.title}
               onChange={(e) => {
                 set("title", e.target.value);
@@ -190,6 +207,21 @@ export function DayFormDialog({
               placeholder="What happens today, in a few sentences for the guest"
               className={`${inputCls} h-auto resize-y py-2`}
             />
+          </Field>
+
+          <Field label="Photos" className="sm:col-span-2">
+            <div ref={photosRef}>
+              <DayPhotos
+                value={day.images}
+                onChange={(images) => set("images", images)}
+                onAdd={(image) =>
+                  setDay((d) =>
+                    d ? { ...d, images: [...d.images, image].slice(0, 3) } : d,
+                  )
+                }
+                onBusyChange={setUploading}
+              />
+            </div>
           </Field>
 
           <Field label="Meals included" className="sm:col-span-2">
@@ -395,9 +427,13 @@ export function DayFormDialog({
           </button>
           <button
             type="submit"
-            className="inline-flex h-10 items-center rounded-full bg-ink px-5 text-sm font-semibold text-white transition-colors hover:bg-lagoon-deep"
+            disabled={uploading}
+            title={
+              uploading ? "Wait for the photos to finish uploading" : undefined
+            }
+            className="inline-flex h-10 items-center rounded-full bg-ink px-5 text-sm font-semibold text-white transition-colors hover:bg-lagoon-deep disabled:opacity-60"
           >
-            Done
+            {uploading ? "Uploading…" : "Done"}
           </button>
         </div>
       </form>

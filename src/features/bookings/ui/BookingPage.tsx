@@ -28,6 +28,7 @@ import {
   User,
   Users,
   Utensils,
+  Images,
   X,
 } from "lucide-react";
 
@@ -406,6 +407,7 @@ function DayCard({
   isLast,
   readOnly,
   onEdit,
+  onEditPhotos,
   onMove,
   onDelete,
   onLinesChange,
@@ -421,6 +423,8 @@ function DayCard({
   isLast: boolean;
   readOnly: boolean;
   onEdit: () => void;
+  /** Opens the day's dialog at its photos. */
+  onEditPhotos: () => void;
   onMove: (dir: -1 | 1) => void;
   onDelete: () => void;
   onLinesChange: (lines: BookingDraftDay["lines"]) => void;
@@ -452,7 +456,25 @@ function DayCard({
           disabled={readOnly}
           className="min-w-0 flex-1 text-left disabled:cursor-default"
         >
-          <p className="font-semibold text-ink">{day.title}</p>
+          <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+            <span className="font-semibold text-ink">{day.title}</span>
+            {day.images.length > 0 && (
+              // Inside the card's edit button: a click here opens the dialog
+              // at the photos instead of the title.
+              <span
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onEditPhotos();
+                }}
+                title={readOnly ? undefined : "Edit photos"}
+                className={`inline-flex items-center gap-1 rounded-full bg-lagoon-tint px-2 py-0.5 text-xs font-medium text-lagoon-deep ${readOnly ? "" : "transition-colors hover:bg-lagoon-deep hover:text-white"}`}
+              >
+                <Images size={12} aria-hidden="true" />
+                {day.images.length}{" "}
+                {day.images.length === 1 ? "photo" : "photos"}
+              </span>
+            )}
+          </span>
           {day.description && (
             <p className="mt-0.5 line-clamp-2 text-sm text-ink-soft">
               {day.description}
@@ -550,6 +572,8 @@ function BookingEditor({ booking }: { booking: BookingDetail }) {
   const [editingDay, setEditingDay] = useState<{
     day: BookingDraftDay;
     index: number;
+    /** Open the dialog at its photos (from the photo count). */
+    photos?: boolean;
   } | null>(null);
   const [editOpen, setEditOpen] = useState(false);
   const [previewOpen, setPreviewOpen] = useState(false);
@@ -881,6 +905,9 @@ function BookingEditor({ booking }: { booking: BookingDetail }) {
                     isLast={i === days.length - 1}
                     readOnly={readOnly}
                     onEdit={() => setEditingDay({ day: d, index: i })}
+                    onEditPhotos={() =>
+                      setEditingDay({ day: d, index: i, photos: true })
+                    }
                     onMove={(dir) => moveDay(i, dir)}
                     onDelete={() =>
                       setDays((ds) => ds.filter((x) => x.key !== d.key))
@@ -1076,6 +1103,7 @@ function BookingEditor({ booking }: { booking: BookingDetail }) {
             : undefined
         }
         withServices={false}
+        focusPhotos={!!editingDay?.photos}
         onClose={() => setEditingDay(null)}
         onSave={saveDayFromDialog}
       />

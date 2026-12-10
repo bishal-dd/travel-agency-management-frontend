@@ -1,4 +1,4 @@
-import type { Meal } from "../../itineraries/types/itinerary";
+import type { DayImage, Meal } from "../../itineraries/types/itinerary";
 
 export const BOOKING_STATUSES = [
   "inquiry",
@@ -102,6 +102,8 @@ export interface BookingDay {
   overnightLocation: string | null;
   suggestedHotelId: string | null;
   suggestedHotel: { id: string; name: string; city: string } | null;
+  /** Up to 3 photos, in order (copied from the itinerary). */
+  images: DayImage[];
   /** What's used on this day (hotel, vehicle, guide, services, other), priced. */
   lines: BookingItem[];
   totals: DayTotals;
@@ -378,6 +380,8 @@ export interface BookingDayInput {
   meals: Meal[];
   overnightLocation?: string | null;
   suggestedHotelId?: string | null;
+  /** Photo file names, at most 3. */
+  images: string[];
   lines: DayLineInput[];
 }
 
