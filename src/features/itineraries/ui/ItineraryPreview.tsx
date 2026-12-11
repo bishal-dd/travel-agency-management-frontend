@@ -24,7 +24,7 @@ import { MEALS } from "../constants/itinerary";
  * goes in.
  */
 
-export type ItineraryFormat = "detailed" | "brief";
+export type ItineraryFormat = "detailed" | "images" | "brief";
 
 export type PreviewDay = {
   key: string;
@@ -42,7 +42,47 @@ export type PreviewDay = {
   extras: string[];
   /** "Drukair KB 540 · DEL 07:15 – PBH 10:25" (bookings only). */
   flights?: string[];
+  /** Photo links, shown in the "With images" format (at most 3). */
+  images?: string[];
 };
+
+/**
+ * The day's photos in fixed frames, as on the PDF: one wide; two side by
+ * side; or one large with two stacked beside it. Photos fill their frame
+ * (cropped, never stretched), so any size looks tidy.
+ */
+function DayPhotoGrid({ urls, title }: { urls: string[]; title: string }) {
+  const photos = urls.slice(0, 3);
+  if (!photos.length) return null;
+  const img = (url: string, i: number, className = "") => (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img
+      key={url}
+      src={url}
+      alt={`${title || "Day"}, photo ${i + 1}`}
+      className={`size-full rounded-lg bg-mist object-cover ${className}`}
+    />
+  );
+  if (photos.length === 1)
+    return <div className="mt-3 aspect-[50/21]">{img(photos[0]!, 0)}</div>;
+  if (photos.length === 2)
+    return (
+      <div className="mt-3 grid grid-cols-2 gap-1.5">
+        {photos.map((u, i) => (
+          <div key={u} className="aspect-[25/18]">
+            {img(u, i)}
+          </div>
+        ))}
+      </div>
+    );
+  return (
+    <div className="mt-3 grid aspect-[5/2] grid-cols-[62fr_38fr] grid-rows-2 gap-1.5">
+      {img(photos[0]!, 0, "row-span-2")}
+      {img(photos[1]!, 1)}
+      {img(photos[2]!, 2)}
+    </div>
+  );
+}
 
 const ordinal = (n: number) => {
   const v = n % 100;
@@ -130,6 +170,7 @@ function briefRows(days: PreviewDay[]) {
 
 const FORMATS: { value: ItineraryFormat; label: string }[] = [
   { value: "detailed", label: "Detailed" },
+  { value: "images", label: "With images" },
   { value: "brief", label: "Brief" },
 ];
 
@@ -247,7 +288,7 @@ export function ItineraryPreview({
           <div
             role="radiogroup"
             aria-label="Itinerary format"
-            className="grid grid-cols-2 gap-1 rounded-full bg-mist p-1"
+            className="grid grid-cols-3 gap-1 rounded-full bg-mist p-1"
           >
             {FORMATS.map((f) => (
               <button
@@ -325,7 +366,7 @@ export function ItineraryPreview({
           )}
         </header>
 
-        {format === "detailed" ? (
+        {format !== "brief" ? (
           <>
             <section aria-labelledby="itinerary-heading">
               <h2
@@ -364,6 +405,9 @@ export function ItineraryPreview({
                             <MapPin size={13} aria-hidden="true" />{" "}
                             {d.destination}
                           </p>
+                        )}
+                        {format === "images" && d.images && (
+                          <DayPhotoGrid urls={d.images} title={d.title} />
                         )}
                         {d.flights && d.flights.length > 0 && (
                           <ul className="mt-3 space-y-1 text-sm font-semibold text-ink">

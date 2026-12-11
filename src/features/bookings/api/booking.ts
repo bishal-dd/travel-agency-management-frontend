@@ -216,7 +216,7 @@ export function getDefaultPrice(
 export function downloadItineraryPdf(
   bookingId: string,
   filename: string,
-  format: "detailed" | "brief" = "detailed",
+  format: "detailed" | "images" | "brief" = "detailed",
 ) {
   return downloadFile(
     `${BACKEND_URL}/bookings/${bookingId}/itinerary-pdf?format=${format}`,

@@ -78,6 +78,7 @@ export function BookingItineraryPreview({
     tableHotel: hotelOf(d),
     extras: dayExtras(d),
     flights: flightsOn(addDays(booking.startDate, i)),
+    images: d.images.map((img) => img.url),
   }));
 
   return (
@@ -97,7 +98,7 @@ export function BookingItineraryPreview({
       onDownload={(format) =>
         downloadItineraryPdf(
           booking.id,
-          `${fileSlug(`${booking.reference} ${name}${format === "brief" ? " brief" : ""}`)}.pdf`,
+          `${fileSlug(`${booking.reference} ${name}${format === "brief" ? " brief" : format === "images" ? " with images" : ""}`)}.pdf`,
           format,
         )
       }

@@ -121,6 +121,7 @@ function DayCard({
   isFirst,
   isLast,
   onEdit,
+  onEditPhotos,
   onMove,
   onDelete,
 }: {
@@ -129,6 +130,8 @@ function DayCard({
   isFirst: boolean;
   isLast: boolean;
   onEdit: () => void;
+  /** Opens the day's dialog at its photos. */
+  onEditPhotos: () => void;
   onMove: (dir: -1 | 1) => void;
   onDelete: () => void;
 }) {
@@ -198,6 +201,28 @@ function DayCard({
         </div>
       </div>
 
+      {day.images.length > 0 && (
+        <div className="mt-3 flex gap-2 pl-[3.25rem]">
+          {day.images.map((img, i) => (
+            <button
+              key={img.file}
+              type="button"
+              onClick={onEditPhotos}
+              aria-label={`Edit day ${number} photos`}
+              title="Edit photos"
+              className="overflow-hidden rounded-lg ring-1 ring-inset ring-line transition hover:opacity-85 hover:ring-2 hover:ring-lagoon-deep focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lagoon-deep"
+            >
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={img.url}
+                alt={`Day ${number}, photo ${i + 1}`}
+                className="h-12 w-16 bg-mist object-cover"
+              />
+            </button>
+          ))}
+        </div>
+      )}
+
       <dl className="mt-3 flex flex-wrap gap-x-5 gap-y-1.5 pl-[3.25rem] text-sm text-ink-soft">
         {(day.overnightLocation || day.suggestedHotel) && (
           <div className="flex items-center gap-1.5">
@@ -261,6 +286,8 @@ function Editor({ itinerary }: { itinerary: ItineraryDetail }) {
   const [editing, setEditing] = useState<{
     day: DraftDay;
     index: number;
+    /** Open the dialog at its photos (from a thumbnail). */
+    photos?: boolean;
   } | null>(null);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
@@ -435,6 +462,9 @@ function Editor({ itinerary }: { itinerary: ItineraryDetail }) {
                     isFirst={i === 0}
                     isLast={i === days.length - 1}
                     onEdit={() => setEditing({ day: d, index: i })}
+                    onEditPhotos={() =>
+                      setEditing({ day: d, index: i, photos: true })
+                    }
                     onMove={(dir) => move(i, dir)}
                     onDelete={() =>
                       setDays((ds) => ds.filter((x) => x.key !== d.key))
@@ -577,6 +607,7 @@ function Editor({ itinerary }: { itinerary: ItineraryDetail }) {
           hotel: d.suggestedHotel?.name ?? "",
           tableHotel: d.suggestedHotel?.name ?? "",
           extras: d.services.map((x) => x.service.name),
+          images: d.images.map((img) => img.url),
         }))}
         unsavedChanges={dirty}
         saveFirstHint="Save the itinerary first"
@@ -584,7 +615,7 @@ function Editor({ itinerary }: { itinerary: ItineraryDetail }) {
           const name = tripName(base.name);
           return downloadItineraryTemplatePdf(
             base.id,
-            `${fileSlug([name, tripLengthText(base.days.length), format === "brief" ? "brief" : ""].filter(Boolean).join(" ")) || "itinerary"}.pdf`,
+            `${fileSlug([name, tripLengthText(base.days.length), format === "brief" ? "brief" : format === "images" ? "with images" : ""].filter(Boolean).join(" ")) || "itinerary"}.pdf`,
             format,
           );
         }}
@@ -594,6 +625,7 @@ function Editor({ itinerary }: { itinerary: ItineraryDetail }) {
         open={!!editing}
         dayNumber={(editing?.index ?? 0) + 1}
         initial={editing?.day ?? null}
+        focusPhotos={!!editing?.photos}
         onClose={() => setEditing(null)}
         onSave={saveDayFromDialog}
       />

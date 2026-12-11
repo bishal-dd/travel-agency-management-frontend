@@ -44,6 +44,12 @@ export interface ItineraryHotelSummary {
   city: string;
 }
 
+/** A day photo: the stored file name, and a link that shows it for a few minutes. */
+export interface DayImage {
+  file: string;
+  url: string;
+}
+
 export interface ItineraryDay {
   id: string;
   itineraryId: string;
@@ -56,6 +62,8 @@ export interface ItineraryDay {
   overnightLocation: string | null;
   suggestedHotelId: string | null;
   suggestedHotel: ItineraryHotelSummary | null;
+  /** Up to 3 photos, in order. */
+  images: DayImage[];
   services: ItineraryDayService[];
   createdAt: string;
   updatedAt: string;
@@ -90,6 +98,8 @@ export interface ItineraryDayInput {
   meals: Meal[];
   overnightLocation?: string | null;
   suggestedHotelId?: string | null;
+  /** Photo file names, at most 3. */
+  images: string[];
   services: { serviceId: string; quantity: number }[];
 }
 

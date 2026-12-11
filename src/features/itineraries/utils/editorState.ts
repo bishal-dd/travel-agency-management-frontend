@@ -1,4 +1,5 @@
 import type {
+  DayImage,
   ItineraryDetail,
   ItineraryDayInput,
   ItineraryHotelSummary,
@@ -34,6 +35,8 @@ export type DraftDay = {
   meals: Meal[];
   overnightLocation: string;
   suggestedHotel: ItineraryHotelSummary | null;
+  /** Up to 3 photos, uploaded already; saved with the day. */
+  images: DayImage[];
   services: { service: ItineraryServiceSummary; quantity: number }[];
 };
 
@@ -60,6 +63,7 @@ export function daysFrom(it: ItineraryDetail): DraftDay[] {
     meals: d.meals,
     overnightLocation: d.overnightLocation ?? "",
     suggestedHotel: d.suggestedHotel,
+    images: d.images ?? [],
     services: d.services.map((s) => ({
       service: s.service,
       quantity: s.quantity,
@@ -79,6 +83,7 @@ export function newDay(): DraftDay {
     meals: [],
     overnightLocation: "",
     suggestedHotel: null,
+    images: [],
     services: [],
   };
 }
@@ -107,6 +112,7 @@ export function daysToInput(days: DraftDay[]): ItineraryDayInput[] {
     meals: d.meals,
     overnightLocation: textOrNull(d.overnightLocation),
     suggestedHotelId: d.suggestedHotel?.id ?? null,
+    images: d.images.map((img) => img.file),
     services: d.services.map((s) => ({
       serviceId: s.service.id,
       quantity: s.quantity,

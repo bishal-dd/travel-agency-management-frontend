@@ -63,6 +63,7 @@ export function daysFrom(b: BookingDetail): BookingDraftDay[] {
     meals: d.meals,
     overnightLocation: d.overnightLocation ?? "",
     suggestedHotel: d.suggestedHotel,
+    images: d.images ?? [],
     services: [],
     lines: linesFromDay(d),
   }));
@@ -89,6 +90,7 @@ export function daysToInput(days: BookingDraftDay[]): BookingDayInput[] {
     meals: d.meals,
     overnightLocation: textOrNull(d.overnightLocation),
     suggestedHotelId: d.suggestedHotel?.id ?? null,
+    images: d.images.map((img) => img.file),
     lines: d.lines.map(lineToInput),
   }));
 }

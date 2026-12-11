@@ -130,7 +130,7 @@ export async function deleteItinerary(
 export function downloadItineraryTemplatePdf(
   itineraryId: string,
   filename: string,
-  format: "detailed" | "brief" = "detailed",
+  format: "detailed" | "images" | "brief" = "detailed",
 ) {
   return downloadFile(
     `${BACKEND_URL}/itineraries/${itineraryId}/pdf?format=${format}`,
