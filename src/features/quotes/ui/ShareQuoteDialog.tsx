@@ -305,8 +305,8 @@ export function ShareQuoteDialog({
                 className="mt-0.5 shrink-0 text-marigold"
                 aria-hidden="true"
               />
-              You have unsaved changes. Save the booking first so the quote
-              includes them.
+              Your latest changes haven&apos;t saved yet. The quote can be
+              shared once they have.
             </p>
           )}
 

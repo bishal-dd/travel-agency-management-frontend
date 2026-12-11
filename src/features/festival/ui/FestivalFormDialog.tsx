@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { CalendarPlus, X } from "lucide-react";
+import { CalendarPlus, Trash2, X } from "lucide-react";
 import { DatePicker } from "@/src/components/ui/date-picker";
 import { Modal } from "../../hotel/ui/Modal";
 import {
@@ -24,7 +24,18 @@ type Props = {
   onClose: () => void;
   /** Pass a festival to edit it; leave null to add a new one. */
   festival?: Festival | null;
+  /** "YYYY-MM": the month its date pickers open on, e.g. from the calendar. */
+  month?: string;
+  /** Shows a Delete button when editing. */
+  onDelete?: () => void;
 };
+
+const monthLabel = (month: string) =>
+  new Intl.DateTimeFormat("en-GB", {
+    month: "long",
+    year: "numeric",
+    timeZone: "UTC",
+  }).format(new Date(`${month}-01T00:00:00Z`));
 
 type DateRow = FestivalDate & { key: number };
 
@@ -34,7 +45,13 @@ const row = (d: FestivalDate = { startDate: "", endDate: "" }): DateRow => ({
   key: nextKey++,
 });
 
-export function FestivalFormDialog({ open, onClose, festival }: Props) {
+export function FestivalFormDialog({
+  open,
+  onClose,
+  festival,
+  month,
+  onDelete,
+}: Props) {
   const save = useSaveFestival();
   return (
     <Modal
@@ -42,16 +59,24 @@ export function FestivalFormDialog({ open, onClose, festival }: Props) {
       onClose={onClose}
       locked={save.isPending}
       size="lg"
-      title={festival ? "Edit festival" : "Add festival"}
+      title={
+        festival
+          ? "Edit festival"
+          : month
+            ? `Add festival in ${monthLabel(month)}`
+            : "Add festival"
+      }
       description="Add its dates for each year as they're announced."
     >
       {/* Mounted on each open, so the form starts from the festival again. */}
       {open && (
         <FestivalForm
-          key={festival?.id ?? "new"}
+          key={festival?.id ?? `new-${month ?? ""}`}
           festival={festival ?? null}
+          month={month}
           save={save}
           onClose={onClose}
+          onDelete={festival ? onDelete : undefined}
         />
       )}
     </Modal>
@@ -60,13 +85,19 @@ export function FestivalFormDialog({ open, onClose, festival }: Props) {
 
 function FestivalForm({
   festival,
+  month,
   save,
   onClose,
+  onDelete,
 }: {
   festival: Festival | null;
+  month?: string;
   save: ReturnType<typeof useSaveFestival>;
   onClose: () => void;
+  onDelete?: () => void;
 }) {
+  // Empty date pickers open on this month.
+  const openTo = month ? `${month}-01` : undefined;
   const [name, setName] = useState(festival?.name ?? "");
   const [place, setPlace] = useState(festival?.place ?? "");
   const [size, setSize] = useState<FestivalSize>(festival?.size ?? "local");
@@ -232,6 +263,7 @@ function FestivalForm({
                   <DatePicker
                     value={d.startDate}
                     onChange={(v) => setDate(d.key, { startDate: v })}
+                    openTo={openTo}
                     placeholder="Starts"
                     aria-label={`Date ${i + 1} start`}
                     className={inputCls}
@@ -240,6 +272,7 @@ function FestivalForm({
                     value={d.endDate}
                     onChange={(v) => setDate(d.key, { endDate: v })}
                     min={d.startDate || undefined}
+                    openTo={openTo}
                     placeholder="Ends"
                     aria-label={`Date ${i + 1} end`}
                     className={inputCls}
@@ -279,6 +312,18 @@ function FestivalForm({
         onCancel={onClose}
         isPending={save.isPending}
         submitLabel={festival ? "Save changes" : "Add festival"}
+        start={
+          onDelete && (
+            <button
+              type="button"
+              onClick={onDelete}
+              disabled={save.isPending}
+              className="inline-flex h-10 items-center gap-1.5 rounded-full px-4 text-sm font-semibold text-red-600 transition-colors hover:bg-red-50 disabled:opacity-50"
+            >
+              <Trash2 size={15} aria-hidden="true" /> Delete
+            </button>
+          )
+        }
       />
     </form>
   );

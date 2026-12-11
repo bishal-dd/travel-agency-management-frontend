@@ -336,7 +336,7 @@ export function PricingSection({
             pending > 0 ||
             (lineCount > 0 && withoutCost > 0)) && (
             <ul className="mt-4 space-y-1.5 border-t border-line pt-4 text-xs text-ink-soft">
-              {dirty && <li>Includes unsaved changes to the days.</li>}
+              {dirty && <li>Includes changes still saving.</li>}
               {pending > 0 && (
                 <li>
                   Looking up {pending} rate{pending === 1 ? "" : "s"}…

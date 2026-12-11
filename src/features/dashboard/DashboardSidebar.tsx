@@ -96,12 +96,6 @@ const nav: NavItem[] = [
     needs: { service: ["read"] },
   },
   {
-    label: "Festivals",
-    href: "/dashboard/festivals",
-    icon: CalendarRange,
-    needs: { festival: ["read"] },
-  },
-  {
     label: "Itineraries",
     href: "/dashboard/itineraries",
     icon: Route,
@@ -162,6 +156,12 @@ const nav: NavItem[] = [
     href: "/dashboard/team",
     icon: Users,
     needs: { teamManagement: ["read"] },
+  },
+  {
+    label: "Festivals",
+    href: "/dashboard/festivals",
+    icon: CalendarRange,
+    needs: { festival: ["read"] },
   },
 ];
 

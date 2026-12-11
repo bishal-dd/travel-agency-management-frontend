@@ -281,7 +281,7 @@ function RequestForm({
       <button
         type="submit"
         disabled={disabled || request.isPending || !chosen}
-        title={disabled ? "Save or discard your changes first" : undefined}
+        title={disabled ? "Saving your changes…" : undefined}
         className="inline-flex h-9 w-full items-center justify-center gap-2 rounded-full bg-ink px-4 text-sm font-semibold text-white hover:bg-lagoon-deep disabled:opacity-50"
       >
         {request.isPending ? (
