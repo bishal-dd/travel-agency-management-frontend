@@ -47,6 +47,8 @@ export interface DatePickerProps {
   yearPicker?: boolean;
   /** No dates after today, e.g. a date of birth. */
   noFuture?: boolean;
+  /** "YYYY-MM-DD": the month the calendar opens on while there's no date. */
+  openTo?: string;
 }
 
 /**
@@ -65,6 +67,7 @@ export function DatePicker({
   className,
   yearPicker,
   noFuture,
+  openTo,
   ...aria
 }: DatePickerProps) {
   const [open, setOpen] = React.useState(false);
@@ -119,6 +122,7 @@ export function DatePicker({
           maxDate={maxDate}
           yearPicker={yearPicker}
           noFuture={noFuture}
+          openTo={openTo ? toDate(openTo) : undefined}
           onSelect={(date) => {
             if (date) onChange(toIso(date));
             setOpen(false);
@@ -153,6 +157,7 @@ function PickerCalendar({
   maxDate,
   yearPicker,
   noFuture,
+  openTo,
   onSelect,
 }: {
   selected?: Date;
@@ -160,6 +165,7 @@ function PickerCalendar({
   maxDate?: Date;
   yearPicker?: boolean;
   noFuture?: boolean;
+  openTo?: Date;
   onSelect: (date: Date | undefined) => void;
 }) {
   const today = new Date();
@@ -172,7 +178,7 @@ function PickerCalendar({
     <Calendar
       mode="single"
       selected={selected}
-      defaultMonth={selected ?? minDate ?? latest}
+      defaultMonth={selected ?? openTo ?? minDate ?? latest}
       disabled={outOfRange}
       captionLayout={yearPicker ? "dropdown" : "label"}
       startMonth={yearPicker ? (minDate ?? new Date(1920, 0)) : undefined}

@@ -127,13 +127,17 @@ export function FormFooter({
   onCancel,
   isPending,
   submitLabel,
+  start,
 }: {
   onCancel: () => void;
   isPending: boolean;
   submitLabel: string;
+  /** Shown on the left, e.g. a delete button. */
+  start?: React.ReactNode;
 }) {
   return (
     <div className="flex justify-end gap-2 border-t border-line px-6 py-4">
+      {start && <div className="mr-auto">{start}</div>}
       <button
         type="button"
         onClick={onCancel}

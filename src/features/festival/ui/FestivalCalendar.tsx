@@ -1,6 +1,8 @@
 "use client";
 
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
+import { Plus } from "lucide-react";
+import { Modal } from "../../hotel/ui/Modal";
 import type { Festival, FestivalSize } from "../types/festival";
 
 const SIZE_RANK: Record<FestivalSize, number> = {
@@ -44,6 +46,24 @@ function datesText(a: string, b: string) {
   return `${fmt(a, dm)} – ${fmt(b, dm)}`;
 }
 
+/** Festivals shown in a month's box; the rest are behind "Show all". */
+const PER_MONTH = 3;
+
+/** The PER_MONTH biggest festivals of the month, in date order. */
+function firstFew(inMonth: Occurrence[]) {
+  if (inMonth.length <= PER_MONTH) return inMonth;
+  const keep = new Set(
+    [...inMonth]
+      .sort(
+        (a, b) =>
+          SIZE_RANK[a.festival.size] - SIZE_RANK[b.festival.size] ||
+          a.startDate.localeCompare(b.startDate),
+      )
+      .slice(0, PER_MONTH),
+  );
+  return inMonth.filter((o) => keep.has(o));
+}
+
 type Occurrence = {
   key: string;
   festival: Festival;
@@ -60,11 +80,14 @@ export function FestivalCalendar({
   year,
   festivals,
   onOpen,
+  onAdd,
 }: {
   year: number;
   festivals: Festival[];
   /** Opens a festival, e.g. to edit it. Not given: the rows aren't buttons. */
   onOpen?: (f: Festival) => void;
+  /** Adds a festival in a month ("YYYY-MM"). Not given: no Add buttons. */
+  onAdd?: (month: string) => void;
 }) {
   const occurrences = useMemo<Occurrence[]>(() => {
     const from = `${year}-01-01`;
@@ -88,6 +111,14 @@ export function FestivalCalendar({
       );
   }, [festivals, year]);
 
+  // The month whose festivals are open in the "Show all" dialog.
+  const [allFor, setAllFor] = useState<number | null>(null);
+  const monthFestivals = (m: number) => {
+    const first = `${year}-${pad(m + 1)}-01`;
+    const last = `${year}-${pad(m + 1)}-31`;
+    return occurrences.filter((o) => o.startDate <= last && o.endDate >= first);
+  };
+
   const now = new Date();
   const thisMonth = now.getFullYear() === year ? now.getMonth() : undefined;
 
@@ -107,43 +138,99 @@ export function FestivalCalendar({
 
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
         {Array.from({ length: 12 }, (_, m) => {
-          const first = `${year}-${pad(m + 1)}-01`;
-          const last = `${year}-${pad(m + 1)}-31`;
-          const inMonth = occurrences.filter(
-            (o) => o.startDate <= last && o.endDate >= first,
-          );
+          const inMonth = monthFestivals(m);
+          const shown = firstFew(inMonth);
           const current = m === thisMonth;
           return (
             <section
               key={m}
               aria-label={`${monthName(m)} ${year}`}
-              className={`rounded-xl border p-3 ${
+              className={`group rounded-xl border p-3 transition-colors hover:border-ink/25 ${
                 current ? "border-ink/40" : "border-line"
               }`}
             >
-              <h3 className="mb-1.5 flex items-center gap-2 text-sm font-semibold text-ink">
-                {monthName(m)}
-                {current && (
-                  <span className="rounded-full bg-mist px-2 py-0.5 text-[11px] font-semibold text-ink-soft">
-                    This month
-                  </span>
+              <div className="mb-1.5 flex items-center justify-between gap-2">
+                <h3 className="flex items-center gap-2 text-sm font-semibold text-ink">
+                  {monthName(m)}
+                  {current && (
+                    <span className="rounded-full bg-mist px-2 py-0.5 text-[11px] font-semibold text-ink-soft">
+                      This month
+                    </span>
+                  )}
+                </h3>
+                {onAdd && (
+                  <button
+                    type="button"
+                    onClick={() => onAdd(`${year}-${pad(m + 1)}`)}
+                    aria-label={`Add festival in ${monthName(m)} ${year}`}
+                    title={`Add festival in ${monthName(m)}`}
+                    className="inline-flex h-7 items-center gap-1 rounded-full px-2.5 text-xs font-semibold text-ink-soft ring-1 ring-inset ring-line transition-colors hover:bg-lagoon-tint hover:text-lagoon-deep hover:ring-lagoon/30 group-hover:text-lagoon-deep focus-visible:text-lagoon-deep"
+                  >
+                    <Plus size={13} aria-hidden="true" /> Add
+                  </button>
                 )}
-              </h3>
+              </div>
               {inMonth.length === 0 ? (
                 <p className="text-sm text-ink-soft/70">No festivals</p>
               ) : (
-                <ul className="space-y-0.5 text-sm">
-                  {inMonth.map((o) => (
-                    <li key={o.key}>
-                      <Row occurrence={o} onOpen={onOpen} />
-                    </li>
-                  ))}
-                </ul>
+                <>
+                  <ul className="space-y-0.5 text-sm">
+                    {shown.map((o) => (
+                      <li key={o.key}>
+                        <Row occurrence={o} onOpen={onOpen} />
+                      </li>
+                    ))}
+                  </ul>
+                  {inMonth.length > shown.length && (
+                    <button
+                      type="button"
+                      onClick={() => setAllFor(m)}
+                      className="mt-1.5 inline-flex h-7 items-center rounded-full px-2.5 text-xs font-semibold text-lagoon-deep transition-colors hover:bg-lagoon-tint"
+                    >
+                      Show all {inMonth.length}
+                    </button>
+                  )}
+                </>
               )}
             </section>
           );
         })}
       </div>
+
+      <Modal
+        open={allFor !== null}
+        onClose={() => setAllFor(null)}
+        size="sm"
+        title={
+          allFor !== null
+            ? `Festivals in ${monthName(allFor)} ${year}`
+            : "Festivals"
+        }
+        description={
+          allFor !== null
+            ? `${monthFestivals(allFor).length} festivals, by date`
+            : undefined
+        }
+      >
+        {allFor !== null && (
+          <ul className="space-y-0.5 overflow-y-auto px-6 pb-5 pt-2 text-sm">
+            {monthFestivals(allFor).map((o) => (
+              <li key={o.key}>
+                <Row
+                  occurrence={o}
+                  onOpen={
+                    onOpen &&
+                    ((f) => {
+                      setAllFor(null);
+                      onOpen(f);
+                    })
+                  }
+                />
+              </li>
+            ))}
+          </ul>
+        )}
+      </Modal>
     </div>
   );
 }
