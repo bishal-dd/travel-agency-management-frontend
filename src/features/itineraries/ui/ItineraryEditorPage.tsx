@@ -1,7 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { createPortal } from "react-dom";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import {
@@ -291,7 +290,6 @@ function Editor({ itinerary }: { itinerary: ItineraryDetail }) {
   } | null>(null);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
-  const [nameError, setNameError] = useState<string>();
   const [previewOpen, setPreviewOpen] = useState(false);
 
   const overviewDirty = !sameOverview(overview, overviewFrom(base));
@@ -333,18 +331,17 @@ function Editor({ itinerary }: { itinerary: ItineraryDetail }) {
     setEditing(null);
   }
 
-  function discard() {
-    setOverview(overviewFrom(base));
-    setDays(daysFrom(base));
-    setSaveError(null);
-    setNameError(undefined);
-  }
+  // ----- saving: every change is saved a moment after it's made -----
+  const nameMissing = !overview.name.trim();
+  const changes = JSON.stringify([
+    overviewToInput(overview),
+    daysToInput(days),
+  ]);
+  // The changes the last save failed on: not retried until they change.
+  const failedOn = useRef<string | null>(null);
 
   async function save() {
-    if (!overview.name.trim()) {
-      setNameError("Name is required.");
-      return;
-    }
+    const sentOverview = overview;
     setSaving(true);
     setSaveError(null);
     let current = base;
@@ -352,7 +349,7 @@ function Editor({ itinerary }: { itinerary: ItineraryDetail }) {
       if (overviewDirty) {
         const res = await update.mutateAsync({
           itineraryId: base.id,
-          data: overviewToInput(overview),
+          data: overviewToInput(sentOverview),
         });
         current = { ...current, ...res.data };
         setBase(current); // keep the overview saved even if the days step fails
@@ -363,11 +360,16 @@ function Editor({ itinerary }: { itinerary: ItineraryDetail }) {
           days: daysToInput(days),
         });
         current = res.data;
+        // The days on screen stay as they are: the server copy has the same
+        // content, but new ids would remount every day card.
         setBase(current);
-        setDays(daysFrom(current)); // new days now have real ids
       }
-      setOverview(overviewFrom(current));
+      setOverview((cur) =>
+        cur === sentOverview ? overviewFrom(current) : cur,
+      );
+      failedOn.current = null;
     } catch (e) {
+      failedOn.current = changes;
       setSaveError(
         e instanceof Error ? e.message : "Couldn't save the itinerary.",
       );
@@ -376,10 +378,27 @@ function Editor({ itinerary }: { itinerary: ItineraryDetail }) {
     }
   }
 
+  useEffect(() => {
+    if (!dirty || saving || nameMissing) return;
+    if (failedOn.current === changes) return;
+    const timer = setTimeout(() => void save(), 800);
+    return () => clearTimeout(timer);
+    // save() reads the state these describe.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [changes, dirty, saving, nameMissing]);
+
+  const saveStatus = saveError
+    ? { tone: "text-red-700", text: `Not saved: ${saveError}` }
+    : dirty && nameMissing && !saving
+      ? { tone: "text-amber-800", text: "Not saved yet. Give it a name." }
+      : saving || dirty
+        ? { tone: "text-ink-soft", text: "Saving…" }
+        : null;
+
   const totals = Object.entries(servicesTotal(days));
 
   return (
-    <div className={dirty ? "pb-24" : ""}>
+    <div>
       {backLink}
 
       {/* Header */}
@@ -414,6 +433,17 @@ function Editor({ itinerary }: { itinerary: ItineraryDetail }) {
             </>
           )}
         </p>
+        {saveStatus && (
+          <p
+            role="status"
+            className={`flex items-center gap-1.5 text-sm ${saveStatus.tone}`}
+          >
+            {saveStatus.text === "Saving…" && (
+              <Loader2 size={14} className="animate-spin" aria-hidden="true" />
+            )}
+            {saveStatus.text}
+          </p>
+        )}
       </div>
 
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_22rem]">
@@ -494,15 +524,17 @@ function Editor({ itinerary }: { itinerary: ItineraryDetail }) {
             Overview
           </h2>
 
-          <Field label="Name" htmlFor="ov-name" required error={nameError}>
+          <Field
+            label="Name"
+            htmlFor="ov-name"
+            required
+            error={nameMissing ? "Name is required." : undefined}
+          >
             <input
               id="ov-name"
               value={overview.name}
-              onChange={(e) => {
-                setO("name", e.target.value);
-                if (nameError) setNameError(undefined);
-              }}
-              aria-invalid={!!nameError}
+              onChange={(e) => setO("name", e.target.value)}
+              aria-invalid={nameMissing}
               className={inputCls}
             />
           </Field>
@@ -610,7 +642,7 @@ function Editor({ itinerary }: { itinerary: ItineraryDetail }) {
           images: d.images.map((img) => img.url),
         }))}
         unsavedChanges={dirty}
-        saveFirstHint="Save the itinerary first"
+        saveFirstHint="Saving your changes…"
         onDownload={(format) => {
           const name = tripName(base.name);
           return downloadItineraryTemplatePdf(
@@ -629,47 +661,6 @@ function Editor({ itinerary }: { itinerary: ItineraryDetail }) {
         onClose={() => setEditing(null)}
         onSave={saveDayFromDialog}
       />
-
-      {/* Save bar: rendered into <body> so no parent transform can clip it. */}
-      {dirty &&
-        typeof document !== "undefined" &&
-        createPortal(
-          <div className="fixed inset-x-0 bottom-4 z-40 flex justify-center px-4">
-            <div
-              role="region"
-              aria-label="Unsaved changes"
-              className="animate-rise flex w-full max-w-xl flex-col gap-3 rounded-2xl bg-ink px-4 py-3 text-white shadow-deep [animation-duration:0.2s] sm:flex-row sm:items-center"
-            >
-              <p className="flex-1 text-sm">
-                {saveError ? (
-                  <span className="text-red-200">{saveError}</span>
-                ) : (
-                  "You have unsaved changes."
-                )}
-              </p>
-              <div className="flex gap-2">
-                <button
-                  type="button"
-                  onClick={discard}
-                  disabled={saving}
-                  className="inline-flex h-9 items-center rounded-full px-4 text-sm font-semibold text-white/80 ring-1 ring-inset ring-white/25 hover:text-white disabled:opacity-50"
-                >
-                  Discard
-                </button>
-                <button
-                  type="button"
-                  onClick={save}
-                  disabled={saving}
-                  className="inline-flex h-9 items-center gap-2 rounded-full bg-white px-4 text-sm font-semibold text-ink hover:bg-lagoon-tint disabled:opacity-60"
-                >
-                  {saving && <Loader2 size={14} className="animate-spin" />}
-                  {saving ? "Saving..." : "Save itinerary"}
-                </button>
-              </div>
-            </div>
-          </div>,
-          document.body,
-        )}
     </div>
   );
 }

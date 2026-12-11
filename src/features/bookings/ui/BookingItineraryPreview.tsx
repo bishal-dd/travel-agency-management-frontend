@@ -94,7 +94,7 @@ export function BookingItineraryPreview({
       exclusions={source?.exclusions ?? []}
       days={previewDays}
       unsavedChanges={unsavedChanges}
-      saveFirstHint="Save the booking first"
+      saveFirstHint="Saving your changes…"
       onDownload={(format) =>
         downloadItineraryPdf(
           booking.id,

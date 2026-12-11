@@ -131,7 +131,7 @@ export function GovernmentFees({
           )}
           {travellersDirty && (
             <p className="text-ink-soft">
-              Save the booking to update fees for your traveller changes.
+              Updating fees for your traveller changes…
             </p>
           )}
           {fees.warnings.map((w) => (

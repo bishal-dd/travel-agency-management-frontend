@@ -2,8 +2,7 @@
 
 import { DatePicker } from "@/src/components/ui/date-picker";
 import { ConfirmationsLink } from "../../confirmations/ConfirmationsLink";
-import { useEffect, useState } from "react";
-import { createPortal } from "react-dom";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import {
@@ -14,6 +13,7 @@ import {
   Building2,
   Eye,
   CalendarDays,
+  AlertTriangle,
   Loader2,
   Lock,
   Mail,
@@ -50,8 +50,6 @@ import {
   daysProblem,
   daysToInput,
   newTraveller,
-  sameDays,
-  sameTravellers,
   travellersFrom,
   travellersToInput,
 } from "./bookingEditorState";
@@ -238,11 +236,7 @@ function StatusActions({
               key={s}
               type="button"
               disabled={disabled || change.isPending || !!blocked}
-              title={
-                disabled
-                  ? "Save or discard your changes first"
-                  : (blocked ?? undefined)
-              }
+              title={disabled ? "Saving your changes…" : (blocked ?? undefined)}
               onClick={() => (CONFIRM[s] ? setConfirming(s) : go(s))}
               className={`inline-flex h-9 items-center gap-2 rounded-full px-4 text-sm font-semibold transition-colors disabled:opacity-50 ${
                 s === "cancelled"
@@ -592,6 +586,22 @@ function DayCard({
 
 // ---------- Editor ----------
 
+/** Why a part of the booking isn't saved yet, shown beside that part. */
+function HeldNotice({ text }: { text: string }) {
+  return (
+    <p className="mb-3 flex items-start gap-2 rounded-lg bg-marigold-tint px-4 py-2 text-sm text-amber-800">
+      <AlertTriangle size={15} className="mt-0.5 shrink-0" aria-hidden="true" />
+      <span>Not saved yet. {text}</span>
+    </p>
+  );
+}
+
+/** The booking's travellers and days as they're sent to the server. */
+const serverCopy = (b: BookingDetail) => ({
+  travellers: JSON.stringify(travellersToInput(travellersFrom(b))),
+  days: JSON.stringify(daysToInput(daysFrom(b))),
+});
+
 function BookingEditor({ booking }: { booking: BookingDetail }) {
   const router = useRouter();
   const saveTravellers = useSaveBookingTravellers();
@@ -616,8 +626,13 @@ function BookingEditor({ booking }: { booking: BookingDetail }) {
 
   const readOnly =
     booking.status === "completed" || booking.status === "cancelled";
-  const travellersDirty = !sameTravellers(travellers, travellersFrom(booking));
-  const daysDirty = !sameDays(days, daysFrom(booking));
+  // What the server last had, to tell edits made here from changes made
+  // elsewhere (another user, "Current rates").
+  const [synced, setSynced] = useState(() => serverCopy(booking));
+  const travellersNow = JSON.stringify(travellersToInput(travellers));
+  const daysNow = JSON.stringify(daysToInput(days));
+  const travellersDirty = travellersNow !== synced.travellers;
+  const daysDirty = daysNow !== synced.days;
   const dirty = travellersDirty || daysDirty;
 
   // ----- day plans: pickers, live prices, totals -----
@@ -641,11 +656,14 @@ function BookingEditor({ booking }: { booking: BookingDetail }) {
     lines: carryOverLines(days[days.length - 1]?.lines),
   });
 
-  // When the server copy changes and nothing is being edited, follow it.
+  // When the server copy changes, take what changed there, unless that part
+  // has edits of its own here (they're saved over it next).
   useEffect(() => {
-    if (dirty) return;
-    setTravellers(travellersFrom(booking));
-    setDays(daysFrom(booking));
+    const server = serverCopy(booking);
+    if (server.travellers !== synced.travellers && !travellersDirty)
+      setTravellers(travellersFrom(booking));
+    if (server.days !== synced.days && !daysDirty) setDays(daysFrom(booking));
+    setSynced(server);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [booking.updatedAt]);
 
@@ -684,53 +702,56 @@ function BookingEditor({ booking }: { booking: BookingDetail }) {
     setEditingDay(null);
   }
 
-  function discard() {
-    setTravellers(travellersFrom(booking));
-    setDays(daysFrom(booking));
-    setSaveError(null);
-  }
+  // ----- saving: every change is saved a moment after it's made -----
+  // Travellers and days save on their own: something incomplete in one
+  // holds back only that one.
+  const pendingPrices = dayTotals.some((t) => t.pending > 0);
+  /** What stops the travellers from saving, e.g. one without a name. */
+  const travellersProblem = (() => {
+    const unnamed = travellers.findIndex((t) => !t.name.trim());
+    return unnamed === -1 ? null : `Traveller ${unnamed + 1} needs a name.`;
+  })();
+  /** What stops the days from saving, e.g. a vehicle line with no vehicle. */
+  const daysProblemText = (() => {
+    const dayProblem = daysProblem(days);
+    if (dayProblem) return dayProblem;
+    const unpriced = dayTotals.findIndex((t) => t.needsPrice > 0);
+    return unpriced === -1
+      ? null
+      : `Day ${unpriced + 1}: something has no rate. Set a price for it, or add the rate first.`;
+  })();
+  const heldTravellers = travellersDirty ? travellersProblem : null;
+  const heldDays = daysDirty ? daysProblemText : null;
+  const canSaveTravellers = travellersDirty && !travellersProblem;
+  const canSaveDays = daysDirty && !daysProblemText && !pendingPrices;
+  const changes = travellersNow + daysNow;
+  // The changes the last save failed on: not retried until they change.
+  const failedOn = useRef<string | null>(null);
 
   async function save() {
-    const unnamed = travellers.findIndex((t) => !t.name.trim());
-    if (unnamed !== -1) {
-      setSaveError(`Traveller ${unnamed + 1} needs a name.`);
-      return;
-    }
-    const dayProblem = daysProblem(days);
-    if (dayProblem) {
-      setSaveError(dayProblem);
-      return;
-    }
-    const unpriced = dayTotals.findIndex((t) => t.needsPrice > 0);
-    if (unpriced !== -1) {
-      setSaveError(
-        `Day ${unpriced + 1}: something has no rate. Set a price for it, or add the rate first.`,
-      );
-      return;
-    }
+    const sent = { travellers: travellersNow, days: daysNow };
     setSaving(true);
     setSaveError(null);
     try {
-      let latest = booking;
-      if (travellersDirty) {
-        latest = (
-          await saveTravellers.mutateAsync({
-            bookingId: booking.id,
-            travellers: travellersToInput(travellers),
-          })
-        ).data;
-        setTravellers(travellersFrom(latest));
+      // What's on screen stays as it is: the server copy has the same
+      // content, but new ids would remount every row mid-typing.
+      if (canSaveTravellers) {
+        await saveTravellers.mutateAsync({
+          bookingId: booking.id,
+          travellers: travellersToInput(travellers),
+        });
+        setSynced((s) => ({ ...s, travellers: sent.travellers }));
       }
-      if (daysDirty) {
-        latest = (
-          await saveDays.mutateAsync({
-            bookingId: booking.id,
-            days: daysToInput(days),
-          })
-        ).data;
-        setDays(daysFrom(latest));
+      if (canSaveDays) {
+        await saveDays.mutateAsync({
+          bookingId: booking.id,
+          days: daysToInput(days),
+        });
+        setSynced((s) => ({ ...s, days: sent.days }));
       }
+      failedOn.current = null;
     } catch (e) {
+      failedOn.current = changes;
       setSaveError(
         e instanceof Error ? e.message : "Couldn't save the booking.",
       );
@@ -738,6 +759,26 @@ function BookingEditor({ booking }: { booking: BookingDetail }) {
       setSaving(false);
     }
   }
+
+  useEffect(() => {
+    if (readOnly || saving || !(canSaveTravellers || canSaveDays)) return;
+    if (failedOn.current === changes) return;
+    const timer = setTimeout(() => void save(), 800);
+    return () => clearTimeout(timer);
+    // save() reads the state these describe.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [changes, readOnly, saving, canSaveTravellers, canSaveDays]);
+
+  const held = [heldTravellers, heldDays].filter(Boolean).join(" ");
+  const saveStatus = saving
+    ? { tone: "text-ink-soft", text: "Saving…" }
+    : saveError
+      ? { tone: "text-red-700", text: `Not saved: ${saveError}` }
+      : held
+        ? { tone: "text-amber-800", text: `Not saved yet. ${held}` }
+        : dirty
+          ? { tone: "text-ink-soft", text: "Saving…" }
+          : null;
 
   const { customer } = booking;
   const length = tripLength(booking.startDate, booking.endDate);
@@ -766,12 +807,17 @@ function BookingEditor({ booking }: { booking: BookingDetail }) {
     setSaveError(null);
     saveDays.mutate(
       { bookingId: booking.id, days: daysToInput(days), refreshRates: true },
-      { onSuccess: (res) => setDays(daysFrom(res.data)) },
+      {
+        onSuccess: (res) => {
+          setDays(daysFrom(res.data));
+          setSynced((s) => ({ ...s, days: serverCopy(res.data).days }));
+        },
+      },
     );
   }
 
   return (
-    <div className={dirty ? "pb-24" : ""}>
+    <div>
       {backLink}
 
       {/* Header */}
@@ -860,6 +906,21 @@ function BookingEditor({ booking }: { booking: BookingDetail }) {
             disabled={dirty}
             confirmBlocked={approvalBlock}
           />
+          {saveStatus && (
+            <p
+              role="status"
+              className={`mt-3 flex items-center gap-1.5 text-sm ${saveStatus.tone}`}
+            >
+              {saveStatus.text === "Saving…" && (
+                <Loader2
+                  size={14}
+                  className="animate-spin"
+                  aria-hidden="true"
+                />
+              )}
+              {saveStatus.text}
+            </p>
+          )}
         </div>
       </div>
 
@@ -888,7 +949,7 @@ function BookingEditor({ booking }: { booking: BookingDetail }) {
                     disabled={dirty || saveDays.isPending}
                     title={
                       dirty
-                        ? "Save your changes first"
+                        ? "Saving your changes…"
                         : "Re-price every line from today's rates. Special prices stay."
                     }
                     className="inline-flex h-9 items-center gap-1.5 rounded-full px-4 text-sm font-semibold text-ink-soft ring-1 ring-inset ring-line hover:text-ink hover:ring-ink/40 disabled:opacity-50"
@@ -915,6 +976,8 @@ function BookingEditor({ booking }: { booking: BookingDetail }) {
               </div>
             )}
           </div>
+
+          {heldDays && <HeldNotice text={heldDays} />}
 
           {saveDays.error && !dirty && (
             <p
@@ -1089,6 +1152,8 @@ function BookingEditor({ booking }: { booking: BookingDetail }) {
               )}
             </div>
 
+            {heldTravellers && <HeldNotice text={heldTravellers} />}
+
             {travellers.length === 0 ? (
               <p className="text-sm text-ink-soft">
                 No travellers yet. Their nationality and age are needed for fees
@@ -1153,7 +1218,7 @@ function BookingEditor({ booking }: { booking: BookingDetail }) {
         initial={editingDay?.day ?? null}
         subtitle={
           editingDay
-            ? `${formatDayDate(addDays(booking.startDate, editingDay.index))} · changes are kept until you save.`
+            ? formatDayDate(addDays(booking.startDate, editingDay.index))
             : undefined
         }
         withServices={false}
@@ -1195,52 +1260,6 @@ function BookingEditor({ booking }: { booking: BookingDetail }) {
           undone.
         </p>
       </ConfirmDeleteDialog>
-
-      {/* Save bar: rendered into <body> so no parent transform can clip it. */}
-      {dirty &&
-        typeof document !== "undefined" &&
-        createPortal(
-          <div className="fixed inset-x-0 bottom-4 z-40 flex justify-center px-4">
-            <div
-              role="region"
-              aria-label="Unsaved changes"
-              className="animate-rise flex w-full max-w-xl flex-col gap-3 rounded-2xl bg-ink px-4 py-3 text-white shadow-deep [animation-duration:0.2s] sm:flex-row sm:items-center"
-            >
-              <p className="flex-1 text-sm">
-                {saveError ? (
-                  <span className="text-red-200">{saveError}</span>
-                ) : (
-                  `Unsaved changes to ${[
-                    travellersDirty && "travellers",
-                    daysDirty && "days",
-                  ]
-                    .filter(Boolean)
-                    .join(" and ")}.`
-                )}
-              </p>
-              <div className="flex gap-2">
-                <button
-                  type="button"
-                  onClick={discard}
-                  disabled={saving}
-                  className="inline-flex h-9 items-center rounded-full px-4 text-sm font-semibold text-white/80 ring-1 ring-inset ring-white/25 hover:text-white disabled:opacity-50"
-                >
-                  Discard
-                </button>
-                <button
-                  type="button"
-                  onClick={save}
-                  disabled={saving}
-                  className="inline-flex h-9 items-center gap-2 rounded-full bg-white px-4 text-sm font-semibold text-ink hover:bg-lagoon-tint disabled:opacity-60"
-                >
-                  {saving && <Loader2 size={14} className="animate-spin" />}
-                  {saving ? "Saving..." : "Save booking"}
-                </button>
-              </div>
-            </div>
-          </div>,
-          document.body,
-        )}
     </div>
   );
 }

@@ -297,9 +297,7 @@ export function TripCrewBar<D extends DayWithLines>({
           Apply to days
         </button>
         {pending ? (
-          <p className="text-xs text-ink-soft">
-            Not applied yet. Then save the booking.
-          </p>
+          <p className="text-xs text-ink-soft">Not applied yet.</p>
         ) : (
           !nothingChosen && (
             <p className="inline-flex items-center gap-1 text-xs text-emerald-700">
