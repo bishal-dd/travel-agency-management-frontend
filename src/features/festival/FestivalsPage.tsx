@@ -1,7 +1,17 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { AlertCircle, MapPin, CalendarRange, Plus, Search } from "lucide-react";
+import {
+  AlertCircle,
+  CalendarDays,
+  CalendarRange,
+  ChevronLeft,
+  ChevronRight,
+  List,
+  MapPin,
+  Plus,
+  Search,
+} from "lucide-react";
 import { useCan } from "@/src/lib/useCan";
 import { ConfirmDeleteDialog } from "../shared/components/ConfirmDeleteDialog";
 import {
@@ -12,12 +22,14 @@ import {
 import { useDeleteFestival, useFestivals } from "./hooks/useFestivals";
 import type { Festival } from "./types/festival";
 import { FestivalSizeBadge } from "./ui/FestivalBadge";
+import { FestivalCalendar } from "./ui/FestivalCalendar";
 import { FestivalFormDialog } from "./ui/FestivalFormDialog";
 import { dateRangeText } from "./utils/festivalMatch";
 
 const THIS_YEAR = new Date().getFullYear();
 const YEARS = [THIS_YEAR, THIS_YEAR + 1];
 type YearFilter = number | "all";
+type View = "table" | "calendar";
 
 /** The festival's dates in `year` (all of them for "all"). */
 const datesIn = (f: Festival, year: YearFilter) =>
@@ -58,6 +70,9 @@ export function FestivalsPage() {
   const [query, setQuery] = useState("");
   const [year, setYear] = useState<YearFilter>(THIS_YEAR);
   const [missingOnly, setMissingOnly] = useState(false);
+  const [view, setView] = useState<View>("table");
+  // The calendar shows one year at a time, any year.
+  const [calendarYear, setCalendarYear] = useState(THIS_YEAR);
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<Festival | null>(null);
   const [deleting, setDeleting] = useState<Festival | null>(null);
@@ -75,13 +90,15 @@ export function FestivalsPage() {
   const onlyMissing = missingOnly && missing.length > 0;
   const shown = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return (onlyMissing ? missing : festivals).filter(
+    // The calendar shows every festival; "missing dates" is for the table.
+    const from = view === "table" && onlyMissing ? missing : festivals;
+    return from.filter(
       (f) =>
         !q ||
         f.name.toLowerCase().includes(q) ||
         (f.place ?? "").toLowerCase().includes(q),
     );
-  }, [festivals, missing, onlyMissing, query]);
+  }, [festivals, missing, onlyMissing, query, view]);
 
   const openAdd = () => {
     setEditing(null);
@@ -112,6 +129,26 @@ export function FestivalsPage() {
           : "text-ink-soft hover:text-ink"
       }`}
     >
+      {label}
+    </button>
+  );
+
+  const viewTab = (value: View, label: string, icon: React.ReactNode) => (
+    <button
+      type="button"
+      aria-pressed={view === value}
+      onClick={() => {
+        setView(value);
+        // Open the calendar on the year picked in the table.
+        if (value === "calendar" && year !== "all") setCalendarYear(year);
+      }}
+      className={`inline-flex h-8 items-center gap-1.5 rounded-full px-3.5 text-sm font-semibold transition-colors ${
+        view === value
+          ? "bg-white text-ink shadow-sm"
+          : "text-ink-soft hover:text-ink"
+      }`}
+    >
+      {icon}
       {label}
     </button>
   );
@@ -158,12 +195,55 @@ export function FestivalsPage() {
             <div
               className="flex gap-1 rounded-full bg-mist p-1"
               role="group"
-              aria-label="Year"
+              aria-label="View"
             >
-              {YEARS.map((y) => tab(y, String(y)))}
-              {tab("all", "All years")}
+              {viewTab("table", "Table", <List size={15} aria-hidden="true" />)}
+              {viewTab(
+                "calendar",
+                "Calendar",
+                <CalendarDays size={15} aria-hidden="true" />,
+              )}
             </div>
-            {festivals.length > 0 && missing.length > 0 && (
+            {view === "calendar" ? (
+              <div
+                className="flex items-center gap-1 rounded-full bg-mist p-1"
+                role="group"
+                aria-label="Year"
+              >
+                <button
+                  type="button"
+                  onClick={() => setCalendarYear((y) => y - 1)}
+                  aria-label={`Show ${calendarYear - 1}`}
+                  className="grid size-8 place-items-center rounded-full text-ink-soft hover:bg-white hover:text-ink"
+                >
+                  <ChevronLeft size={16} />
+                </button>
+                <span
+                  aria-live="polite"
+                  className="min-w-12 text-center text-sm font-semibold tabular-nums text-ink"
+                >
+                  {calendarYear}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setCalendarYear((y) => y + 1)}
+                  aria-label={`Show ${calendarYear + 1}`}
+                  className="grid size-8 place-items-center rounded-full text-ink-soft hover:bg-white hover:text-ink"
+                >
+                  <ChevronRight size={16} />
+                </button>
+              </div>
+            ) : (
+              <div
+                className="flex gap-1 rounded-full bg-mist p-1"
+                role="group"
+                aria-label="Year"
+              >
+                {YEARS.map((y) => tab(y, String(y)))}
+                {tab("all", "All years")}
+              </div>
+            )}
+            {view === "table" && festivals.length > 0 && missing.length > 0 && (
               <button
                 type="button"
                 aria-pressed={onlyMissing}
@@ -219,6 +299,12 @@ export function FestivalsPage() {
           <ListMessage
             title="No matching festivals"
             body="Try a different search or year."
+          />
+        ) : view === "calendar" ? (
+          <FestivalCalendar
+            year={calendarYear}
+            festivals={shown}
+            onOpen={canEdit ? openEdit : undefined}
           />
         ) : (
           <>
