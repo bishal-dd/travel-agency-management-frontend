@@ -7,6 +7,7 @@ import { Building2, Loader2, Search, User, X } from "lucide-react";
 import { Modal } from "../../hotel/ui/Modal";
 import { useCustomers } from "../../customers/hooks/useCustomers";
 import type { Customer } from "../../customers/types/customer";
+import { FestivalsAroundTrip } from "../../festival/ui/FestivalsAroundTrip";
 import { useItineraries } from "../../itineraries/hooks/useItineraries";
 import {
   Field,
@@ -370,6 +371,17 @@ export function NewBookingDialog({
               className={inputCls}
             />
           </Field>
+
+          {/* Festivals during or near the chosen dates, to plan around. */}
+          {startDate && (endDate || autoEnd || startDate) >= startDate && (
+            <div className="sm:col-span-2">
+              <FestivalsAroundTrip
+                from={startDate}
+                to={endDate || autoEnd || startDate}
+                places={itinerary?.destinations ?? []}
+              />
+            </div>
+          )}
 
           <div className="grid grid-cols-3 gap-3 sm:col-span-2">
             <Field label="Adults" htmlFor="nb-adults" error={errors.adults}>
