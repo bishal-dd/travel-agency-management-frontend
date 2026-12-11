@@ -26,6 +26,8 @@ export const statement = {
   driver: ["read", "create", "update", "delete"],
   vehicle: ["read", "create", "update", "delete"],
   service: ["read", "create", "update", "delete"],
+  /** Festivals and their dates, shown on bookings. */
+  festival: ["read", "create", "update", "delete"],
 
   rate: ["read", "create", "update", "delete"],
   operation: ["read", "assign", "update"],
@@ -81,6 +83,7 @@ const resourceManagement = {
   driver: ["read", "create", "update", "delete"],
   vehicle: ["read", "create", "update", "delete"],
   service: ["read", "create", "update", "delete"],
+  festival: ["read", "create", "update", "delete"],
 } as const;
 
 const financialPermissions = {
@@ -156,6 +159,7 @@ export const staff = ac.newRole({
   driver: ["read"],
   vehicle: ["read"],
   service: ["read"],
+  festival: ["read"],
 });
 
 /**
@@ -170,6 +174,8 @@ export const accountant = ac.newRole({
 
   itinerary: ["read"],
   booking: ["read"],
+  // The booking page shows festivals around the trip.
+  festival: ["read"],
 
   payment: ["read", "create", "update"],
   invoice: ["read", "create", "update"],

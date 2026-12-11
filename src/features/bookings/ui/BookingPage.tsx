@@ -74,6 +74,13 @@ import { PricingSection } from "./PricingSection";
 import { DayPlan, type PlanPickers } from "./DayPlan";
 import { TripCrewBar } from "./TripCrewBar";
 import { FlightsSection } from "../../flights/ui/FlightsSection";
+import { useTripFestivals } from "../../festival/hooks/useTripFestivals";
+import { FestivalsButton } from "../../festival/ui/FestivalsAroundTrip";
+import {
+  festivalOn,
+  onRoute,
+  routePlaces,
+} from "../../festival/utils/festivalMatch";
 import {
   type LinePrice,
   type LineTotals,
@@ -408,6 +415,7 @@ function DayCard({
   readOnly,
   onEdit,
   onEditPhotos,
+  festivals,
   onMove,
   onDelete,
   onLinesChange,
@@ -425,6 +433,13 @@ function DayCard({
   onEdit: () => void;
   /** Opens the day's dialog at its photos. */
   onEditPhotos: () => void;
+  /** Festivals held on this day; onRoute when in one of the day's places. */
+  festivals: {
+    key: string;
+    name: string;
+    place: string | null;
+    onRoute: boolean;
+  }[];
   onMove: (dir: -1 | 1) => void;
   onDelete: () => void;
   onLinesChange: (lines: BookingDraftDay["lines"]) => void;
@@ -474,6 +489,24 @@ function DayCard({
                 {day.images.length === 1 ? "photo" : "photos"}
               </span>
             )}
+            {festivals.map((f) => (
+              <span
+                key={f.key}
+                title={
+                  f.place
+                    ? `${f.name} in ${f.place}${f.onRoute ? ", on today's route" : ""}`
+                    : f.name
+                }
+                className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium ${
+                  f.onRoute
+                    ? "bg-marigold-tint text-amber-800"
+                    : "bg-mist text-ink-soft"
+                }`}
+              >
+                {f.name}
+                {f.place && !f.onRoute && ` · ${f.place}`}
+              </span>
+            ))}
           </span>
           {day.description && (
             <p className="mt-0.5 line-clamp-2 text-sm text-ink-soft">
@@ -712,6 +745,21 @@ function BookingEditor({ booking }: { booking: BookingDetail }) {
   const canDelete = booking.status === "inquiry" || booking.status === "quoted";
   const travellerGap = booking.adults + booking.children - travellers.length;
   const approvalBlock = useApprovalBlock(booking);
+  // Festivals during the trip, for the badges on each day's card.
+  const tripFestivals = useTripFestivals(
+    booking.startDate,
+    booking.endDate,
+    routePlaces(days),
+  );
+  const festivalsOn = (d: BookingDraftDay, date: string) =>
+    tripFestivals
+      .filter((f) => festivalOn(f, date))
+      .map((f) => ({
+        key: `${f.id}-${f.startDate}`,
+        name: f.name,
+        place: f.place,
+        onRoute: onRoute(f.place, routePlaces([d])),
+      }));
 
   /** Re-price every line from today's rates (special prices stay). */
   function refreshRates() {
@@ -768,6 +816,11 @@ function BookingEditor({ booking }: { booking: BookingDetail }) {
             <ConfirmationsLink
               bookingId={booking.id}
               progress={booking.supplierProgress}
+            />
+            <FestivalsButton
+              from={booking.startDate}
+              to={booking.endDate}
+              places={routePlaces(days)}
             />
             {days.length > 0 && (
               <button
@@ -912,6 +965,7 @@ function BookingEditor({ booking }: { booking: BookingDetail }) {
                     onDelete={() =>
                       setDays((ds) => ds.filter((x) => x.key !== d.key))
                     }
+                    festivals={festivalsOn(d, addDays(booking.startDate, i))}
                     onLinesChange={(lines) => setDayLines(d.key, lines)}
                     prices={prices}
                     totals={dayTotals[i]!}

@@ -16,6 +16,7 @@ import {
   LayoutDashboard,
   ListChecks,
   LogOut,
+  CalendarRange,
   Plane,
   Route,
   Ticket,
@@ -93,6 +94,12 @@ const nav: NavItem[] = [
     href: "/dashboard/services",
     icon: Ticket,
     needs: { service: ["read"] },
+  },
+  {
+    label: "Festivals",
+    href: "/dashboard/festivals",
+    icon: CalendarRange,
+    needs: { festival: ["read"] },
   },
   {
     label: "Itineraries",
