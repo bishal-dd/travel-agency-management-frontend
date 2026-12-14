@@ -182,6 +182,12 @@ export function FlightsSection({ booking }: { booking: BookingDetail }) {
                         {f.passengerCount} × {money(f.farePrice)}
                       </span>
                     )}
+                    {f.sourceCurrency && f.sourceFarePrice && (
+                      <span className="block text-xs text-ink-soft">
+                        entered as{" "}
+                        {formatPrice(f.sourceFarePrice, f.sourceCurrency)} each
+                      </span>
+                    )}
                   </p>
                   {!readOnly && (
                     <>

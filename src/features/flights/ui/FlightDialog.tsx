@@ -17,7 +17,8 @@ import {
   SelectValue,
 } from "@/src/components/ui/select";
 import type { BookingDetail } from "../../bookings/types/booking";
-import { useSaveBookingFlight } from "../hooks/useFlights";
+import { formatPrice } from "@/src/lib/format";
+import { useFlightFx, useSaveBookingFlight } from "../hooks/useFlights";
 import {
   FLIGHT_KINDS,
   FLIGHT_KIND_LABEL,
@@ -145,8 +146,17 @@ type Form = {
   tickets: Record<string, string>;
   farePrice: string;
   fareCost: string;
+  /** The currency the fare is typed in, e.g. BTN on a USD booking. */
+  fareCurrency: string;
   notes: string;
 };
+
+/** Currencies a fare can be entered in (any with a rate converts). */
+const FARE_CURRENCIES = ["BTN", "USD", "INR", "EUR"];
+
+/** "8500" BTN at 0.011765 → "100.00" (a preview; the server converts exactly). */
+const convertPreview = (amount: string, fxRate: string) =>
+  (Math.round(Number(amount) * Number(fxRate) * 100) / 100).toFixed(2);
 
 function initialForm(
   booking: BookingDetail,
@@ -171,8 +181,14 @@ function initialForm(
       tickets: Object.fromEntries(
         flight.passengers.map((p) => [p.name, p.ticketNumber ?? ""]),
       ),
-      farePrice: flight.farePrice,
-      fareCost: flight.fareCost ?? "",
+      // Entered in another currency: edit it as entered.
+      farePrice: flight.sourceCurrency
+        ? (flight.sourceFarePrice ?? "")
+        : flight.farePrice,
+      fareCost: flight.sourceCurrency
+        ? (flight.sourceFareCost ?? "")
+        : (flight.fareCost ?? ""),
+      fareCurrency: flight.sourceCurrency ?? booking.currency,
       notes: flight.notes ?? "",
     };
 
@@ -198,6 +214,7 @@ function initialForm(
     tickets: Object.fromEntries(names.map((n) => [n, ""])),
     farePrice: "",
     fareCost: "",
+    fareCurrency: booking.currency,
     notes: "",
   };
 }
@@ -250,6 +267,7 @@ function toInput(f: Form): BookingFlightInput {
     })),
     farePrice: f.farePrice.trim() || "0",
     fareCost: orNull(f.fareCost),
+    fareCurrency: f.fareCurrency,
     notes: orNull(f.notes),
   };
 }
@@ -315,6 +333,50 @@ export function FlightDialog({
 
   const count = Number(form.passengerCount) || 0;
   const fare = Number(form.farePrice) || 0;
+
+  // A fare in another currency: the rate it converts at, for the preview.
+  const converting = form.fareCurrency !== booking.currency;
+  // Unchanged since it was saved: it keeps the rate it was saved at.
+  const savedFx =
+    flight?.sourceCurrency === form.fareCurrency &&
+    sameAmount(flight.sourceFarePrice, form.farePrice) &&
+    sameAmount(flight.sourceFareCost, form.fareCost)
+      ? flight.fxRate
+      : null;
+  const fx = useFlightFx(
+    booking.id,
+    form.fareCurrency,
+    open && converting && !savedFx,
+  );
+  const fxRate = converting ? (savedFx ?? fx.data?.fxRate ?? null) : null;
+  const inBooking = (amount: string) =>
+    formatPrice(convertPreview(amount, fxRate!), booking.currency);
+  const currencyOptions = [
+    ...new Set([booking.currency, ...FARE_CURRENCIES, form.fareCurrency]),
+  ];
+
+  let fareHint: string;
+  if (!converting)
+    fareHint =
+      fare > 0 && count > 0
+        ? `Customer pays ${(fare * count).toFixed(2)} for ${count}.`
+        : "What the customer pays. Leave empty if flights are paid separately.";
+  else if (fare > 0 && fxRate)
+    fareHint = `= ${inBooking(form.farePrice)} each. Customer pays ${formatPrice((Number(convertPreview(form.farePrice, fxRate)) * count).toFixed(2), booking.currency)} for ${count}.`;
+  else fareHint = "What the customer pays.";
+
+  let currencyHint = "The currency on the airline's invoice.";
+  if (converting && fx.isLoading && !savedFx)
+    currencyHint = "Getting the exchange rate…";
+  else if (converting && fxRate)
+    currencyHint = `${rateText(fxRate, form.fareCurrency, booking.currency)}${
+      savedFx ? ", the rate it was saved at." : ". Converted when saved."
+    }`;
+
+  const costHint =
+    converting && Number(form.fareCost) > 0 && fxRate
+      ? `= ${inBooking(form.fareCost)} each.`
+      : "What the agency pays the airline.";
 
   return (
     <Modal
@@ -581,17 +643,38 @@ export function FlightDialog({
               className={inputCls}
             />
           </Field>
-          <div />
+          <Field
+            label="Fare currency"
+            htmlFor="flight-currency"
+            error={
+              converting && !savedFx && fx.error
+                ? `${fx.error.message}, or enter the fare in ${booking.currency}.`
+                : undefined
+            }
+            hint={currencyHint}
+          >
+            <Select
+              value={form.fareCurrency}
+              onValueChange={(v) => set("fareCurrency", v)}
+            >
+              <SelectTrigger id="flight-currency">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {currencyOptions.map((c) => (
+                  <SelectItem key={c} value={c}>
+                    {c === booking.currency ? `${c} (booking currency)` : c}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </Field>
 
           <Field
-            label={`Fare per passenger (${booking.currency})`}
+            label={`Fare per passenger (${form.fareCurrency})`}
             htmlFor="flight-price"
             error={errors.farePrice}
-            hint={
-              fare > 0 && count > 0
-                ? `Customer pays ${(fare * count).toFixed(2)} for ${count}.`
-                : "What the customer pays. Leave empty if flights are paid separately."
-            }
+            hint={fareHint}
           >
             <input
               id="flight-price"
@@ -604,10 +687,10 @@ export function FlightDialog({
             />
           </Field>
           <Field
-            label={`Cost per passenger (${booking.currency})`}
+            label={`Cost per passenger (${form.fareCurrency})`}
             htmlFor="flight-cost"
             error={errors.fareCost}
-            hint="What the agency pays the airline."
+            hint={costHint}
           >
             <input
               id="flight-cost"
@@ -641,4 +724,17 @@ export function FlightDialog({
       </form>
     </Modal>
   );
+}
+
+const sameAmount = (saved: string | null, typed: string) =>
+  saved == null
+    ? typed.trim() === ""
+    : typed.trim() !== "" && Number(saved) === Number(typed);
+
+/** Readable way round: "1 USD = 85.00 BTN", not "1 BTN = 0.01 USD". */
+function rateText(fxRate: string, from: string, to: string) {
+  const rate = Number(fxRate);
+  return rate < 1
+    ? `1 ${to} = ${(1 / rate).toFixed(2)} ${from}`
+    : `1 ${from} = ${rate.toFixed(2)} ${to}`;
 }

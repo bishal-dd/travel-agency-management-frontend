@@ -1,5 +1,9 @@
 import type { BookingDetailResponse } from "../../bookings/types/booking";
-import type { BookingFlightInput, FlightBoardResponse } from "../types/flight";
+import type {
+  BookingFlightInput,
+  FlightBoardResponse,
+  FlightFxResponse,
+} from "../types/flight";
 
 const BACKEND_URL = process.env.NEXT_PUBLIC_BACKEND_URL;
 
@@ -41,6 +45,12 @@ export const deleteBookingFlight = (bookingId: string, flightId: string) =>
   send<BookingDetailResponse>(
     "DELETE",
     `/bookings/${bookingId}/flights/${flightId}`,
+  );
+
+export const getFlightFx = (bookingId: string, currency: string) =>
+  send<FlightFxResponse>(
+    "GET",
+    `/bookings/${bookingId}/flights/fx?currency=${encodeURIComponent(currency)}`,
   );
 
 export const getFlightBoard = (from: string, to: string) =>

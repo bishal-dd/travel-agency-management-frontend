@@ -4,9 +4,25 @@ import {
   createBookingFlight,
   deleteBookingFlight,
   getFlightBoard,
+  getFlightFx,
   updateBookingFlight,
 } from "../api/flight";
 import type { BookingFlightInput } from "../types/flight";
+
+/** The rate a fare in `currency` converts into the booking's at. */
+export function useFlightFx(
+  bookingId: string,
+  currency: string,
+  enabled: boolean,
+) {
+  return useQuery({
+    queryKey: ["flight-fx", bookingId, currency],
+    queryFn: () => getFlightFx(bookingId, currency),
+    select: (response) => response.data,
+    enabled,
+    retry: false,
+  });
+}
 
 // Every write returns the whole booking: store it, and refresh the Flights page.
 
