@@ -24,6 +24,7 @@ export function useSaveExchangeRates() {
       queryClient.setQueryData(["exchange-rates"], response);
       // Price previews depend on the rates.
       queryClient.invalidateQueries({ queryKey: ["booking-default-price"] });
+      queryClient.invalidateQueries({ queryKey: ["flight-fx"] });
     },
   });
 }

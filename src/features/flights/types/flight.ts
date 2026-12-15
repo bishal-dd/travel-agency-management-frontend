@@ -46,6 +46,13 @@ export interface BookingFlight {
   /** Per passenger. */
   farePrice: string;
   fareCost: string | null;
+  /** Set when the fare was entered in another currency (e.g. BTN on a USD
+   *  booking): the fare and cost as entered, and the rate it converted at. */
+  sourceCurrency: string | null;
+  sourceFarePrice: string | null;
+  sourceFareCost: string | null;
+  /** 1 sourceCurrency = fxRate booking currency. */
+  fxRate: string | null;
   notes: string | null;
   /** fare × passengers; 0 when cancelled. */
   lineTotal: string;
@@ -71,7 +78,23 @@ export interface BookingFlightInput {
   passengers: FlightPassenger[];
   farePrice: string;
   fareCost: string | null;
+  /** The currency fare and cost are in; converted to the booking's on save. */
+  fareCurrency: string;
   notes: string | null;
+}
+
+/** The rate a fare in another currency converts at. */
+export interface FlightFx {
+  from: string;
+  to: string;
+  /** 1 from = fxRate to. */
+  fxRate: string;
+}
+
+export interface FlightFxResponse {
+  success: boolean;
+  message?: string;
+  data: FlightFx;
 }
 
 /** One row on the Flights page. */
