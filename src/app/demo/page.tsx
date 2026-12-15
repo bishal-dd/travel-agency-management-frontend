@@ -7,8 +7,6 @@
 
 import { useState, type ReactNode } from "react";
 
-// Content inside the demo window is view-only: no clicks, typing or keyboard focus.
-const makeInert = (el: HTMLDivElement | null) => el?.setAttribute("inert", "");
 import {
   LayoutGrid, Hotel, IdCard, Bus, Compass, Ticket, Route, Users, CalendarCheck, Plane,
   CreditCard, Wallet, UserCog, CalendarDays, Store, Landmark, ArrowLeftRight, FileText,
@@ -17,10 +15,13 @@ import {
   PlaneLanding, PlaneTakeoff, TrendingUp, TrendingDown, Upload,
 } from "lucide-react";
 
+// Content inside the demo window is view-only: no clicks, typing or keyboard focus.
+const makeInert = (el: HTMLDivElement | null) => el?.setAttribute("inert", "");
+
 /* ───────── Config ───────── */
 const SIGNUP_URL = "/sign-up";
 const WHATSAPP_URL =
-  "https://wa.me/97516176961?text=" + encodeURIComponent("Hi! I tried the Help Make Travel demo and want to know more.");
+  "https://wa.me/975XXXXXXXX?text=" + encodeURIComponent("Hi! I tried the Help Make Travel demo and want to know more.");
 
 /* ───────── Types ───────── */
 type View =
@@ -252,7 +253,7 @@ function TealButton({ children, onClick }: { children: ReactNode; onClick: () =>
 
 /* ───────── Component ───────── */
 export default function Demo() {
-  const [view, setView] = useState<View>("bookings");
+  const [view, setView] = useState<View>("overview");
   const [bookings, setBookings] = useState<Booking[]>(INITIAL);
   const [openRef, setOpenRef] = useState<string | null>(null);
   const [pkg, setPkg] = useState(PACKAGES[0].id);
@@ -817,42 +818,51 @@ export default function Demo() {
 
   /* ───── Layout ───── */
   return (
-    <section className="relative overflow-hidden bg-[#0f2233] px-4 py-20 text-white md:px-8">
+    <section className="relative overflow-hidden bg-[#0f2233] px-4 py-12 text-white md:px-8 md:py-20">
       <div className="pointer-events-none absolute left-1/2 top-1/2 h-[600px] w-[1000px] -translate-x-1/2 rounded-full bg-teal-500/10 blur-3xl" />
 
       <div className="relative mx-auto max-w-6xl">
         <div className="flex flex-col gap-8 lg:flex-row lg:items-end lg:justify-between">
           <div className="max-w-xl">
             <span className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/5 px-3 py-1 text-xs font-medium text-teal-200">
-               Demo preview · sample data
+              Demo preview · sample data
             </span>
-            <h2 className="mt-4 font-serif text-4xl leading-tight md:text-5xl">A dashboard that reads like your day.</h2>
-            <p className="mt-4 text-lg leading-relaxed text-slate-300">
-              Open Help Make Travel in the morning and see who is departing, who owes a balance and which quotes are waiting on you.
-            </p>
-            <p className="mt-3 text-sm text-slate-400">
-              Browse the features below. Want to try them for real? <a href={SIGNUP_URL} className="font-medium text-teal-300 underline underline-offset-4 hover:text-teal-200">Start a free 14-day trial</a> — no payment needed.
-            </p>
+            <h2 className="mt-4 font-serif text-3xl leading-tight md:text-5xl">A dashboard that reads like your day.</h2>
+            <p className="mt-4 text-base text-slate-300 md:text-lg">This is a quick preview of Help Make Travel. Here&apos;s how to look around:</p>
+            <ol className="mt-4 space-y-3 text-sm text-slate-300 md:text-base">
+              <li className="flex gap-3">
+                <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-teal-400/20 text-xs font-semibold text-teal-200">1</span>
+                <span>
+                  <span className="md:hidden"><b className="text-white">Tap a feature</b> in the row at the top of the demo window. Swipe the row sideways to see all {ALL_NAV.length} features.</span>
+                  <span className="hidden md:inline"><b className="text-white">Pick a feature</b> from the sidebar on the left of the demo window. There are {ALL_NAV.length} of them, including Settings.</span>
+                </span>
+              </li>
+              <li className="flex gap-3">
+                <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-teal-400/20 text-xs font-semibold text-teal-200">2</span>
+                <span><b className="text-white">Scroll inside the window</b> to see the whole screen. It&apos;s a preview with sample data, so nothing inside it can be clicked.</span>
+              </li>
+              <li className="flex gap-3">
+                <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-teal-400/20 text-xs font-semibold text-teal-200">3</span>
+                <span><b className="text-white">Want to try it for real?</b> <a href={SIGNUP_URL} className="font-medium text-teal-300 underline underline-offset-4 hover:text-teal-200">Start a free 14-day trial</a> with your own agency — no payment needed.</span>
+              </li>
+            </ol>
           </div>
         </div>
 
-        <p className="mt-10 flex items-center gap-2 text-sm text-teal-200">
+        <p className="mt-10 hidden items-center gap-2 text-sm text-teal-200 md:flex">
           <span className="relative flex h-2 w-2"><span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-teal-300 opacity-75" /><span className="relative inline-flex h-2 w-2 rounded-full bg-teal-300" /></span>
           <Eye size={15} /> {current.hint}
           <span className="ml-auto hidden text-xs text-slate-400 md:inline">Preview only · pick any of the {ALL_NAV.length} features from the sidebar</span>
         </p>
 
         {/* App window */}
-        <div className="relative mt-3 overflow-hidden rounded-3xl bg-white text-slate-800 shadow-[0_30px_80px_-20px_rgba(0,0,0,0.6)] ring-1 ring-white/10">
-          <div className="flex items-center gap-4 border-b border-slate-200 px-5 py-3">
+        <div className="relative mt-8 overflow-hidden rounded-2xl md:mt-3 md:rounded-3xl bg-white text-slate-800 shadow-[0_30px_80px_-20px_rgba(0,0,0,0.6)] ring-1 ring-white/10">
+          <div className="flex items-center gap-4 border-b border-slate-200 px-4 py-3 md:px-5">
             <span className="flex gap-1.5">{[0, 1, 2].map((i) => <span key={i} className="h-3 w-3 rounded-full bg-slate-200" />)}</span>
             <span className="relative hidden w-80 sm:block">
               <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
               <span className="block rounded-lg bg-slate-100 py-2 pl-9 text-xs text-slate-500">Search customers, bookings, documents</span>
             </span>
-            <select value={view} onChange={(e) => go(e.target.value as View)} className="rounded-lg border border-slate-200 px-2 py-1.5 text-xs md:hidden">
-              {ALL_NAV.map((n) => <option key={n.id} value={n.id}>{n.label}</option>)}
-            </select>
             <span className="ml-auto rounded-md bg-amber-100 px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-amber-700">Demo</span>
             <Bell size={17} className="text-slate-500" />
             <span className="grid h-8 w-8 place-items-center rounded-full bg-amber-400 text-xs font-bold text-slate-900">S</span>
@@ -868,7 +878,26 @@ export default function Demo() {
             </a>
           </div>
 
-          <div className="flex h-[600px]">
+          {/* Mobile feature picker */}
+          <div className="border-b border-slate-200 bg-white md:hidden">
+            <p className="flex items-center justify-between px-4 pt-3 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+              Choose a feature <span className="flex items-center gap-1 normal-case tracking-normal text-slate-400">swipe <ArrowRight size={12} /></span>
+            </p>
+            <div className="flex gap-2 overflow-x-auto px-4 pb-3 pt-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+              {ALL_NAV.map((n) => {
+                const Icon = n.icon;
+                const active = n.id === view;
+                return (
+                  <button key={n.id} onClick={() => go(n.id)}
+                    className={`flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium transition ${active ? "border-teal-700 bg-teal-700 text-white" : "border-slate-200 bg-white text-slate-700"}`}>
+                    <Icon size={13} /> {n.label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="flex h-[520px] md:h-[600px]">
             <aside className="hidden w-52 shrink-0 overflow-y-auto border-r border-slate-200 p-3 md:block">
               {MAIN_NAV.map((n) => <NavButton key={n.id} n={n} />)}
               <p className="px-3 pb-1 pt-4 text-[10px] font-semibold uppercase tracking-wider text-slate-400">Settings</p>
@@ -876,10 +905,11 @@ export default function Demo() {
             </aside>
 
             <div className="relative flex-1 overflow-y-auto bg-slate-50/60 p-4 md:p-5">
-              <div className="mb-3 flex items-center justify-between">
+              <div className="mb-3 flex items-center justify-between gap-2">
                 <p className="text-lg font-semibold text-slate-900">{current.label}</p>
-                <span className="rounded-full bg-slate-200/70 px-2.5 py-0.5 text-[11px] font-medium text-slate-500">Preview · sample data</span>
+                <span className="shrink-0 rounded-full bg-slate-200/70 px-2.5 py-0.5 text-[11px] font-medium text-slate-500">Preview · sample data</span>
               </div>
+              <p className="-mt-1 mb-3 text-xs text-slate-500 md:hidden">{current.hint}</p>
               <div key={view} ref={makeInert} aria-label={`${current.label} preview`} className="pointer-events-none select-none animate-[fadeIn_.25s_ease-out]">{VIEWS[view]()}</div>
 
               {open && (
