@@ -24,6 +24,31 @@ import { MEALS } from "../constants/itinerary";
  * goes in.
  */
 
+/** More activities than this show in two columns, as in the PDF. */
+const ACTIVITY_COLUMN_AT = 4;
+
+/** A day's activities; a long list goes in two columns (down, then across). */
+export function ActivityList({ activities }: { activities: string[] }) {
+  if (!activities.length) return null;
+  const columns = activities.length > ACTIVITY_COLUMN_AT;
+  return (
+    <ul
+      className={`mt-3 text-sm text-ink ${columns ? "sm:columns-2 sm:gap-x-4" : ""}`}
+    >
+      {activities.map((a, i) => (
+        <li key={`${i}-${a}`} className="mb-1 flex break-inside-avoid gap-2">
+          <Sparkles
+            size={13}
+            className="mt-1 shrink-0 text-marigold"
+            aria-hidden="true"
+          />
+          {a}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 export type ItineraryFormat = "detailed" | "images" | "brief";
 
 export type PreviewDay = {
@@ -51,7 +76,13 @@ export type PreviewDay = {
  * side; or one large with two stacked beside it. Photos fill their frame
  * (cropped, never stretched), so any size looks tidy.
  */
-function DayPhotoGrid({ urls, title }: { urls: string[]; title: string }) {
+export function DayPhotoGrid({
+  urls,
+  title,
+}: {
+  urls: string[];
+  title: string;
+}) {
   const photos = urls.slice(0, 3);
   if (!photos.length) return null;
   const img = (url: string, i: number, className = "") => (
@@ -135,7 +166,7 @@ export const fileSlug = (v: string) =>
   v.replace(/[^a-zA-Z0-9]+/g, "-").replace(/^-+|-+$/g, "");
 
 /** "Paro - Thimphu", "Thimphu" → ["Paro", "Thimphu"] (same as the PDF). */
-function uniquePlaces(values: string[]) {
+export function uniquePlaces(values: string[]) {
   const seen = new Map<string, string>();
   for (const v of values)
     for (const part of v.split(/\s+[-–—]\s+|,|·|\//)) {
@@ -168,7 +199,7 @@ function briefRows(days: PreviewDay[]) {
   });
 }
 
-const FORMATS: { value: ItineraryFormat; label: string }[] = [
+export const FORMATS: { value: ItineraryFormat; label: string }[] = [
   { value: "detailed", label: "Detailed" },
   { value: "images", label: "With images" },
   { value: "brief", label: "Brief" },
@@ -428,20 +459,7 @@ export function ItineraryPreview({
                             {d.description}
                           </p>
                         )}
-                        {d.activities.length > 0 && (
-                          <ul className="mt-3 space-y-1 text-sm text-ink">
-                            {d.activities.map((a) => (
-                              <li key={a} className="flex gap-2">
-                                <Sparkles
-                                  size={13}
-                                  className="mt-1 shrink-0 text-marigold"
-                                  aria-hidden="true"
-                                />
-                                {a}
-                              </li>
-                            ))}
-                          </ul>
-                        )}
+                        <ActivityList activities={d.activities} />
                         {(stay || meals.length > 0 || d.extras.length > 0) && (
                           <div className="mt-4 flex flex-wrap gap-x-5 gap-y-1.5 border-t border-line pt-3 text-sm text-ink-soft">
                             {stay && (

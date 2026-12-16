@@ -5,7 +5,6 @@ import { useParams } from "next/navigation";
 import {
   BedDouble,
   Bus,
-  CalendarDays,
   Check,
   CheckCircle2,
   Compass,
@@ -13,14 +12,25 @@ import {
   Loader2,
   MapPin,
   Plane,
-  Sparkles,
   Users,
   Utensils,
   X,
   XCircle,
 } from "lucide-react";
 import { formatPrice } from "@/src/lib/format";
-import { getPublicQuote, respondToPublicQuote } from "../quotes/api/quotes";
+import {
+  ActivityList,
+  DayPhotoGrid,
+  type ItineraryFormat,
+  tripLengthText,
+  tripName,
+  uniquePlaces,
+} from "../itineraries/ui/ItineraryPreview";
+import {
+  getPublicQuote,
+  publicQuotePdfUrl,
+  respondToPublicQuote,
+} from "../quotes/api/quotes";
 import type { PublicQuote } from "../quotes/types/quote";
 
 // ---------- formatting (dates are plain YYYY-MM-DD) ----------
@@ -105,6 +115,62 @@ function Row({
       >
         {value}
       </dd>
+    </div>
+  );
+}
+
+/**
+ * Where each day starts and ends, as in the brief PDF: "To" is the overnight
+ * place, and the next day starts from there.
+ */
+function briefRows(days: PublicQuote["snapshot"]["days"]) {
+  let from = "Arrival";
+  return days.map((d, i) => {
+    const last = i === days.length - 1;
+    const to =
+      d.overnightLocation?.trim() ||
+      (last ? "Departure" : (d.destination?.trim() ?? ""));
+    const row = { d, from, to };
+    if (to && to !== "Departure") from = to;
+    return row;
+  });
+}
+
+/** The brief layout: one row per day, the same columns as the brief PDF. */
+function BriefTable({ days }: { days: PublicQuote["snapshot"]["days"] }) {
+  const rows = briefRows(days);
+  const cell = "border border-line px-3 py-2";
+  return (
+    <div className="overflow-x-auto">
+      <table className="w-full border-collapse bg-white text-left text-sm">
+        <thead>
+          <tr className="bg-mist/70">
+            {["Day", "Date", "From", "To", "Activity", "Accommodation"].map(
+              (h) => (
+                <th
+                  key={h}
+                  scope="col"
+                  className={`${cell} font-semibold text-ink`}
+                >
+                  {h}
+                </th>
+              ),
+            )}
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map(({ d, from, to }) => (
+            <tr key={d.dayNumber} className="align-top text-ink">
+              <td className={`${cell} font-semibold`}>{d.dayNumber}</td>
+              <td className={`${cell} whitespace-nowrap`}>{dayDate(d.date)}</td>
+              <td className={cell}>{from}</td>
+              <td className={cell}>{to}</td>
+              <td className={cell}>{d.title}</td>
+              <td className={cell}>{d.hotel?.split(" · ")[0] ?? ""}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
     </div>
   );
 }
@@ -284,44 +350,67 @@ export function PublicQuotePage() {
     );
   }
 
+  return (
+    <QuoteView
+      quote={quote}
+      token={token}
+      thanks={thanks}
+      onResponded={(updated, message) => {
+        setQuote(updated);
+        setThanks(message);
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      }}
+    />
+  );
+}
+
+/**
+ * The quote as the customer sees it. Also the agent's preview before sending
+ * (no token: no layout bar and no Accept / Decline).
+ */
+export function QuoteView({
+  quote,
+  token,
+  thanks = null,
+  onResponded,
+}: {
+  quote: PublicQuote;
+  token: string | null;
+  thanks?: string | null;
+  onResponded?: (q: PublicQuote, message: string) => void;
+}) {
+  // The layout the agent chose (older quotes: with images). The customer
+  // sees only this one, and the PDF downloads in it.
+  const format: ItineraryFormat = quote.snapshot.layout ?? "images";
+  const preview = !token;
+
   const q = quote.snapshot;
   const p = q.pricing;
   const money = (v: string) => formatPrice(v, p.currency);
+  const places = uniquePlaces(q.days.map((d) => d.destination ?? ""));
   const pax = `${q.adults} adult${q.adults === 1 ? "" : "s"}${q.children ? ` · ${q.children} child${q.children === 1 ? "" : "ren"}` : ""}`;
 
   return (
     <div className="min-h-dvh bg-paper print:bg-white">
       <div className="mx-auto max-w-3xl space-y-5 px-4 py-8 sm:py-12 print:max-w-none print:space-y-4 print:p-0">
-        {/* Agency + actions */}
-        <header className="flex items-center justify-between gap-4">
-          <div className="flex min-w-0 items-center gap-3">
-            {q.agency.logo ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img
-                src={q.agency.logo}
-                alt=""
-                className="size-11 shrink-0 rounded-xl object-contain"
-              />
-            ) : (
-              <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-ink text-lg font-bold text-white">
-                {q.agency.name.charAt(0)}
-              </span>
-            )}
-            <div className="min-w-0">
-              <p className="truncate font-bold text-ink">{q.agency.name}</p>
-              <p className="text-xs text-ink-soft">
-                Quote {q.reference} · v{quote.version}
-              </p>
+        {/* Quote + download (in the agent's layout). The agent's preview has
+            its own bar. */}
+        {token && (
+          <div className="flex flex-wrap items-center justify-between gap-3 print:hidden">
+            <p className="text-sm text-ink-soft">
+              Quote {q.reference} · version {quote.version}
+            </p>
+            <div className="flex flex-wrap items-center gap-2">
+              <a
+                href={publicQuotePdfUrl(token, format)}
+                download
+                className="inline-flex h-10 shrink-0 items-center gap-2 rounded-full px-4 text-sm font-semibold text-ink ring-1 ring-inset ring-line hover:ring-ink/40"
+              >
+                <Download size={15} /> Download PDF
+              </a>
             </div>
           </div>
-          <button
-            type="button"
-            onClick={() => window.print()}
-            className="inline-flex h-10 shrink-0 items-center gap-2 rounded-full px-4 text-sm font-semibold text-ink ring-1 ring-inset ring-line hover:ring-ink/40 print:hidden"
-          >
-            <Download size={15} /> Save as PDF
-          </button>
-        </header>
+        )}
 
         {/* State */}
         {thanks && (
@@ -376,29 +465,55 @@ export function PublicQuotePage() {
           </Notice>
         )}
 
-        {/* Trip */}
-        <section className="rounded-2xl bg-ink p-6 text-white sm:p-8 print:bg-white print:p-0 print:text-ink">
-          <p className="text-sm text-white/70 print:text-ink-soft">
-            Prepared for {q.customerName}
-          </p>
-          <h1 className="mt-1 text-2xl font-bold tracking-tight sm:text-3xl">
-            {q.title}
+        {/* Cover: the same as the itinerary and booking PDFs */}
+        <header className="rounded-2xl border border-line bg-white p-6 text-center sm:p-8">
+          <p className="text-lg font-bold text-ink">{q.agency.name}</p>
+          {q.agency.logo && (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={q.agency.logo}
+              alt={`${q.agency.name} logo`}
+              className="mx-auto my-3 h-28 w-auto"
+            />
+          )}
+          <h1 className="text-lg font-bold text-ink">
+            (
+            {[
+              tripName(quote.trip?.name ?? q.title),
+              tripLengthText(q.days.length),
+            ]
+              .filter(Boolean)
+              .join(" ")}
+            )
           </h1>
-          <p className="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-sm text-white/80 print:text-ink-soft">
-            <span className="inline-flex items-center gap-1.5">
-              <CalendarDays size={14} aria-hidden="true" />{" "}
-              {dateRange(q.startDate, q.endDate)} · {q.nights} night
-              {q.nights === 1 ? "" : "s"}
-            </span>
+          <p className="text-lg font-bold text-ink">
+            {dateRange(q.startDate, q.endDate)}
+          </p>
+          {quote.trip?.description && (
+            <p className="mx-auto mt-3 max-w-xl whitespace-pre-line text-sm leading-relaxed text-ink">
+              {quote.trip.description}
+            </p>
+          )}
+          <p className="mt-3 flex flex-wrap justify-center gap-x-5 gap-y-1 text-sm text-ink-soft">
+            <span>Prepared for {q.customerName}</span>
             <span className="inline-flex items-center gap-1.5">
               <Users size={14} aria-hidden="true" /> {pax}
             </span>
           </p>
-          <p className="mt-5 text-sm text-white/70 print:text-ink-soft">
-            Total to pay
+          {places.length > 0 && (
+            <p className="mt-2 text-sm text-ink">
+              Destination:{" "}
+              <span className="font-bold">{places.join(", ")}</span>
+            </p>
+          )}
+          <p className="mt-4 text-sm text-ink-soft">Total to pay</p>
+          <p className="text-3xl font-bold tabular-nums text-ink">
+            {money(p.total)}
           </p>
-          <p className="text-3xl font-bold tabular-nums">{money(p.total)}</p>
-        </section>
+          <p className="mt-1 text-xs text-ink-soft">
+            Valid until {longDate(quote.validUntil)}
+          </p>
+        </header>
 
         {q.message && (
           <section className="whitespace-pre-line rounded-2xl border border-line bg-white p-5 text-sm leading-relaxed text-ink sm:p-6">
@@ -414,106 +529,104 @@ export function PublicQuotePage() {
           >
             Your itinerary
           </h2>
-          <ol className="space-y-3">
-            {q.days.map((d) => {
-              const meals = d.meals.map((m) => MEAL_LABEL[m] ?? m);
-              return (
-                <li
-                  key={d.dayNumber}
-                  className="break-inside-avoid rounded-2xl border border-line bg-white p-5 sm:p-6"
-                >
-                  <div className="flex items-start justify-between gap-4">
-                    <div className="min-w-0">
-                      <p className="text-xs font-semibold uppercase tracking-wide text-lagoon-deep">
-                        Day {d.dayNumber} · {dayDate(d.date)}
-                      </p>
-                      <h3 className="mt-0.5 font-bold text-ink">{d.title}</h3>
-                      {d.destination && (
-                        <p className="mt-0.5 flex items-center gap-1 text-sm text-ink-soft">
-                          <MapPin size={13} aria-hidden="true" />{" "}
-                          {d.destination}
+          {format === "brief" ? (
+            <BriefTable days={q.days} />
+          ) : (
+            <ol className="space-y-3">
+              {q.days.map((d) => {
+                const meals = d.meals.map((m) => MEAL_LABEL[m] ?? m);
+                return (
+                  <li
+                    key={d.dayNumber}
+                    className="break-inside-avoid rounded-2xl border border-line bg-white p-5 sm:p-6"
+                  >
+                    <div className="flex items-start justify-between gap-4">
+                      <div className="min-w-0">
+                        <p className="text-xs font-semibold uppercase tracking-wide text-lagoon-deep">
+                          Day {d.dayNumber} · {dayDate(d.date)}
+                        </p>
+                        <h3 className="mt-0.5 font-bold text-ink">{d.title}</h3>
+                        {d.destination && (
+                          <p className="mt-0.5 flex items-center gap-1 text-sm text-ink-soft">
+                            <MapPin size={13} aria-hidden="true" />{" "}
+                            {d.destination}
+                          </p>
+                        )}
+                      </div>
+                      {d.price && (
+                        <p className="shrink-0 font-semibold tabular-nums text-ink">
+                          {money(d.price)}
                         </p>
                       )}
                     </div>
-                    {d.price && (
-                      <p className="shrink-0 font-semibold tabular-nums text-ink">
-                        {money(d.price)}
+                    {format === "images" && quote.photos?.[d.dayNumber] && (
+                      <DayPhotoGrid
+                        urls={quote.photos[d.dayNumber]!}
+                        title={d.title}
+                      />
+                    )}
+
+                    {d.flights && d.flights.length > 0 && (
+                      <ul className="mt-3 space-y-1 text-sm font-semibold text-ink">
+                        {d.flights.map((f) => (
+                          <li key={f} className="flex gap-2">
+                            <Plane
+                              size={13}
+                              className="mt-1 shrink-0 text-lagoon-deep"
+                              aria-hidden="true"
+                            />
+                            {f}
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                    {d.description && (
+                      <p className="mt-3 text-sm leading-relaxed text-ink-soft">
+                        {d.description}
                       </p>
                     )}
-                  </div>
 
-                  {d.flights && d.flights.length > 0 && (
-                    <ul className="mt-3 space-y-1 text-sm font-semibold text-ink">
-                      {d.flights.map((f) => (
-                        <li key={f} className="flex gap-2">
-                          <Plane
-                            size={13}
-                            className="mt-1 shrink-0 text-lagoon-deep"
-                            aria-hidden="true"
-                          />
-                          {f}
-                        </li>
+                    <ActivityList activities={d.activities} />
+
+                    <div className="mt-4 flex flex-wrap gap-x-5 gap-y-1.5 border-t border-line pt-3 text-sm text-ink-soft">
+                      {(d.hotel || d.overnightLocation) && (
+                        <span className="inline-flex items-center gap-1.5">
+                          <BedDouble size={14} aria-hidden="true" />
+                          {d.hotel ?? `Overnight in ${d.overnightLocation}`}
+                        </span>
+                      )}
+                      {meals.length > 0 && (
+                        <span className="inline-flex items-center gap-1.5">
+                          <Utensils size={14} aria-hidden="true" />{" "}
+                          {meals.join(", ")}
+                        </span>
+                      )}
+                      {d.transport && (
+                        <span className="inline-flex items-center gap-1.5">
+                          <Bus size={14} aria-hidden="true" /> Private vehicle
+                          &amp; driver
+                        </span>
+                      )}
+                      {d.guide && (
+                        <span className="inline-flex items-center gap-1.5">
+                          <Compass size={14} aria-hidden="true" /> Licensed
+                          guide
+                        </span>
+                      )}
+                      {d.extras.map((x) => (
+                        <span
+                          key={x}
+                          className="inline-flex items-center gap-1.5"
+                        >
+                          <Check size={14} aria-hidden="true" /> {x}
+                        </span>
                       ))}
-                    </ul>
-                  )}
-                  {d.description && (
-                    <p className="mt-3 text-sm leading-relaxed text-ink-soft">
-                      {d.description}
-                    </p>
-                  )}
-
-                  {d.activities.length > 0 && (
-                    <ul className="mt-3 space-y-1 text-sm text-ink">
-                      {d.activities.map((a) => (
-                        <li key={a} className="flex gap-2">
-                          <Sparkles
-                            size={13}
-                            className="mt-1 shrink-0 text-marigold"
-                            aria-hidden="true"
-                          />{" "}
-                          {a}
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-
-                  <div className="mt-4 flex flex-wrap gap-x-5 gap-y-1.5 border-t border-line pt-3 text-sm text-ink-soft">
-                    {(d.hotel || d.overnightLocation) && (
-                      <span className="inline-flex items-center gap-1.5">
-                        <BedDouble size={14} aria-hidden="true" />
-                        {d.hotel ?? `Overnight in ${d.overnightLocation}`}
-                      </span>
-                    )}
-                    {meals.length > 0 && (
-                      <span className="inline-flex items-center gap-1.5">
-                        <Utensils size={14} aria-hidden="true" />{" "}
-                        {meals.join(", ")}
-                      </span>
-                    )}
-                    {d.transport && (
-                      <span className="inline-flex items-center gap-1.5">
-                        <Bus size={14} aria-hidden="true" /> Private vehicle
-                        &amp; driver
-                      </span>
-                    )}
-                    {d.guide && (
-                      <span className="inline-flex items-center gap-1.5">
-                        <Compass size={14} aria-hidden="true" /> Licensed guide
-                      </span>
-                    )}
-                    {d.extras.map((x) => (
-                      <span
-                        key={x}
-                        className="inline-flex items-center gap-1.5"
-                      >
-                        <Check size={14} aria-hidden="true" /> {x}
-                      </span>
-                    ))}
-                  </div>
-                </li>
-              );
-            })}
-          </ol>
+                    </div>
+                  </li>
+                );
+              })}
+            </ol>
+          )}
         </section>
 
         {/* Inclusions */}
@@ -659,16 +772,17 @@ export function PublicQuotePage() {
         )}
 
         {/* Respond */}
-        {quote.canRespond && !thanks && (
+        {token && quote.canRespond && !thanks && onResponded && (
           <RespondForm
             token={token}
             defaultName={q.travellers[0] ?? q.customerName}
-            onDone={(updated, message) => {
-              setQuote(updated);
-              setThanks(message);
-              window.scrollTo({ top: 0, behavior: "smooth" });
-            }}
+            onDone={onResponded}
           />
+        )}
+        {preview && (
+          <p className="rounded-2xl border border-dashed border-line px-5 py-4 text-center text-sm text-ink-soft">
+            The customer accepts or declines here.
+          </p>
         )}
 
         {q.terms.footer && (
@@ -676,9 +790,11 @@ export function PublicQuotePage() {
             {q.terms.footer}
           </p>
         )}
-        <p className="text-center text-xs text-ink-soft/70 print:hidden">
-          Sent {longDate(quote.sentAt)}
-        </p>
+        {!preview && (
+          <p className="text-center text-xs text-ink-soft/70 print:hidden">
+            Sent {longDate(quote.sentAt)}
+          </p>
+        )}
       </div>
     </div>
   );

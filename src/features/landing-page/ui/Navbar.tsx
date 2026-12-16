@@ -11,6 +11,7 @@ const links = [
   { href: "/#product", label: "Product" },
   { href: "/#benefits", label: "Why Help Make Travel" },
   { href: "/#how-it-works", label: "How it works" },
+  { href: "/demo", label: "Live Demo" },
 ];
 
 export function Navbar() {
