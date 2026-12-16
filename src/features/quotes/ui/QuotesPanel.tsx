@@ -12,7 +12,11 @@ import {
 import type { BookingDetail } from "../../bookings/types/booking";
 import { formatPrice } from "@/src/lib/format";
 import { useBookingQuotes, useRevokeQuote } from "../hooks/useQuotes";
-import type { Quote, QuoteStatus } from "../types/quote";
+import {
+  QUOTE_LAYOUT_LABEL,
+  type Quote,
+  type QuoteStatus,
+} from "../types/quote";
 import { ShareLinks, ShareQuoteDialog } from "./ShareQuoteDialog";
 import { formatDate } from "../../bookings/ui/bookingUi";
 
@@ -69,6 +73,7 @@ function QuoteRow({
       <p className="mt-1 text-xs text-ink-soft">
         Sent {formatWhen(quote.createdAt)} · valid until{" "}
         {formatDate(quote.validUntil)}
+        {quote.layout && ` · ${QUOTE_LAYOUT_LABEL[quote.layout]}`}
       </p>
       {quote.viewCount > 0 && (
         <p className="mt-0.5 flex items-center gap-1 text-xs text-ink-soft">
