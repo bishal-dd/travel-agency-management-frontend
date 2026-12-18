@@ -22,7 +22,6 @@ import {
   ActivityList,
   DayPhotoGrid,
   type ItineraryFormat,
-  tripLengthText,
   tripName,
   uniquePlaces,
 } from "../itineraries/ui/ItineraryPreview";
@@ -476,18 +475,21 @@ export function QuoteView({
               className="mx-auto my-3 h-28 w-auto"
             />
           )}
-          <h1 className="text-lg font-bold text-ink">
-            (
+          <h1 className="text-2xl font-bold text-ink">
+            {tripName(quote.trip?.name ?? q.title)}
+          </h1>
+          <p className="mt-1 font-semibold text-ink-soft">
             {[
-              tripName(quote.trip?.name ?? q.title),
-              tripLengthText(q.days.length),
+              q.days.length > 1
+                ? `${q.days.length - 1} night${q.days.length === 2 ? "" : "s"}`
+                : null,
+              q.days.length > 0
+                ? `${q.days.length} day${q.days.length === 1 ? "" : "s"}`
+                : null,
+              dateRange(q.startDate, q.endDate),
             ]
               .filter(Boolean)
-              .join(" ")}
-            )
-          </h1>
-          <p className="text-lg font-bold text-ink">
-            {dateRange(q.startDate, q.endDate)}
+              .join(" · ")}
           </p>
           {quote.trip?.description && (
             <p className="mx-auto mt-3 max-w-xl whitespace-pre-line text-sm leading-relaxed text-ink">

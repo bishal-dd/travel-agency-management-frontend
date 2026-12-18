@@ -19,8 +19,10 @@ export function useUpdatePricingSettings() {
     mutationFn: (input: PricingSettingsInput) => updatePricingSettings(input),
     onSuccess: (response) => {
       queryClient.setQueryData(["pricing-settings"], response);
-      // Unconfirmed bookings show fees and GST from these settings.
+      // Unconfirmed bookings show fees and GST from these settings, and their
+      // payments work from that total.
       queryClient.invalidateQueries({ queryKey: ["bookings"] });
+      queryClient.invalidateQueries({ queryKey: ["payments"] });
     },
   });
 }
