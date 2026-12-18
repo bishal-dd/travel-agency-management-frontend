@@ -24,8 +24,12 @@ export function useCreateQuote(bookingId: string) {
     mutationFn: (input: CreateQuoteInput) => createQuote(bookingId, input),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["quotes", bookingId] });
-      // Sharing moves an inquiry to "quoted".
+      // Sharing moves an inquiry to "quoted", and may lock live rates
+      // (which can change the total the payments panel works from).
       queryClient.invalidateQueries({ queryKey: ["bookings"] });
+      queryClient.invalidateQueries({
+        queryKey: ["payments", "booking", bookingId],
+      });
     },
   });
 }

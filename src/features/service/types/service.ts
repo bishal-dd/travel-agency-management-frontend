@@ -6,6 +6,8 @@ export interface Service {
   category: string;
   durationMinutes: number | null;
   price: string;
+  /** What the agency pays per unit, same currency. */
+  cost: string | null;
   currency: string;
   status: "active" | "inactive";
   createdAt: string;
@@ -25,6 +27,7 @@ export interface CreateServiceInput {
   category: string;
   durationMinutes?: number;
   price: string;
+  cost?: string | null;
   currency?: string;
   status?: "active" | "inactive";
 }
@@ -35,6 +38,7 @@ export interface UpdateServiceInput {
   category?: string;
   durationMinutes?: number;
   price?: string;
+  cost?: string | null;
   currency?: string;
   status?: "active" | "inactive";
 }

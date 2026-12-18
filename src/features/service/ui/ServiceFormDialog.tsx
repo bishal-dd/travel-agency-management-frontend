@@ -51,6 +51,8 @@ type FormState = {
   category: string;
   durationMinutes: string; // text so it can be empty
   price: string;
+  /** What the agency pays per unit, same currency; empty = not set. */
+  cost: string;
   currency: string;
   status: Status;
 };
@@ -61,6 +63,7 @@ const empty: FormState = {
   category: "",
   durationMinutes: "",
   price: "",
+  cost: "",
   currency: "BTN",
   status: "active",
 };
@@ -73,6 +76,7 @@ function fromService(s: Service): FormState {
     durationMinutes: s.durationMinutes == null ? "" : String(s.durationMinutes),
     // "1500.00" → "1500" so the field doesn't look over-precise
     price: String(Number(s.price)),
+    cost: s.cost == null ? "" : String(Number(s.cost)),
     currency: s.currency,
     status: s.status,
   };
@@ -86,6 +90,8 @@ function validate(f: FormState): Errors {
   if (!f.category.trim()) e.category = "Category is required.";
   if (!/^\d+(\.\d{1,2})?$/.test(f.price.trim()))
     e.price = "Enter a price like 1500 or 45.50.";
+  if (f.cost.trim() && !/^\d+(\.\d{1,2})?$/.test(f.cost.trim()))
+    e.cost = "Enter a cost like 1200 or 35.50.";
   if (!/^[A-Za-z]{3}$/.test(f.currency.trim()))
     e.currency = "Use a 3-letter code, e.g. BTN.";
   if (f.durationMinutes.trim()) {
@@ -105,6 +111,7 @@ function toInput(f: FormState): CreateServiceInput {
       ? Number(f.durationMinutes)
       : undefined,
     price: f.price.trim(), // your API takes price as a string (decimal)
+    cost: f.cost.trim() || null,
     currency: f.currency.trim().toUpperCase(),
     status: f.status,
   };
@@ -142,7 +149,15 @@ export function ServiceFormDialog({ open, onClose, service }: Props) {
   }
 
   const text =
-    (key: "name" | "description" | "category" | "durationMinutes" | "price") =>
+    (
+      key:
+        | "name"
+        | "description"
+        | "category"
+        | "durationMinutes"
+        | "price"
+        | "cost",
+    ) =>
     (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
       setField(key, e.target.value);
 
@@ -280,6 +295,23 @@ export function ServiceFormDialog({ open, onClose, service }: Props) {
                 className={`${inputCls} mt-2 font-mono uppercase`}
               />
             )}
+          </Field>
+
+          <Field
+            label="Cost"
+            htmlFor="s-cost"
+            error={errors.cost}
+            hint={`What you pay per unit, in ${form.currency.trim().toUpperCase() || "the same currency"}. Optional; used for profit and what suppliers are owed.`}
+          >
+            <input
+              id="s-cost"
+              inputMode="decimal"
+              value={form.cost}
+              onChange={text("cost")}
+              aria-invalid={!!errors.cost}
+              placeholder="Not set"
+              className={`${inputCls} text-right tabular-nums`}
+            />
           </Field>
 
           <Field label="Status">
