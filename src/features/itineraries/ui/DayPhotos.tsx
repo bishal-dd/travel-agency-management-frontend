@@ -19,6 +19,7 @@ export function DayPhotos({
   onChange,
   onAdd,
   onBusyChange,
+  upload = uploadDayImage,
 }: {
   value: DayImage[];
   /** Removing or reordering. */
@@ -27,6 +28,8 @@ export function DayPhotos({
   onAdd: (image: DayImage) => void;
   /** True while a photo is uploading, so the dialog can wait before closing. */
   onBusyChange?: (busy: boolean) => void;
+  /** Where photos go (the agency's folder by default; the library's in admin). */
+  upload?: typeof uploadDayImage;
 }) {
   const input = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState<{ name: string; done: number }[]>(
@@ -50,7 +53,7 @@ export function DayPhotos({
     onBusyChange?.(true);
     for (const file of picked) {
       try {
-        const image = await uploadDayImage(file, (done) =>
+        const image = await upload(file, (done) =>
           setUploading((u) =>
             u.map((x) => (x.name === file.name ? { ...x, done } : x)),
           ),

@@ -16,6 +16,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import {
   Building2,
   ChartColumn,
+  Library,
   History,
   LayoutGrid,
   Loader2,
@@ -39,6 +40,7 @@ const MAIN: { href: string; label: string; icon: Icon }[] = [
   { href: "/admin/analytics", label: "Analytics", icon: ChartColumn },
   { href: "/admin/agencies", label: "Agencies", icon: Building2 },
   { href: "/admin/payments", label: "Payments", icon: Wallet },
+  { href: "/admin/library", label: "Library", icon: Library },
   { href: "/admin/activity", label: "Activity log", icon: History },
 ];
 

@@ -1,5 +1,6 @@
 "use client";
 
+import { ImportFromLibraryButton } from "../library/ui/ImportFromLibraryButton";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import {
@@ -197,13 +198,16 @@ export function HotelsPage() {
             itineraries.
           </p>
         </div>
-        <button
-          type="button"
-          onClick={openAdd}
-          className="inline-flex h-10 shrink-0 items-center gap-2 self-start rounded-full bg-ink px-5 text-sm font-semibold text-white transition-colors hover:bg-lagoon-deep sm:self-auto"
-        >
-          <Plus size={16} /> Add hotel
-        </button>
+        <div className="flex flex-wrap gap-2 self-start sm:self-auto">
+          <ImportFromLibraryButton kind="hotel" />
+          <button
+            type="button"
+            onClick={openAdd}
+            className="inline-flex h-10 shrink-0 items-center gap-2 rounded-full bg-ink px-5 text-sm font-semibold text-white transition-colors hover:bg-lagoon-deep"
+          >
+            <Plus size={16} /> Add hotel
+          </button>
+        </div>
       </div>
 
       <div className="overflow-hidden rounded-2xl border border-line bg-white">

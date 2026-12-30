@@ -1,5 +1,6 @@
 "use client";
 
+import { ImportFromLibraryButton } from "../library/ui/ImportFromLibraryButton";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -142,6 +143,7 @@ export function ItinerariesPage() {
         title="Itineraries"
         description="Reusable day-by-day trips your agents can start a booking from."
         addLabel="New itinerary"
+        extra={<ImportFromLibraryButton kind="itinerary" />}
         onAdd={() => setCreateOpen(true)}
       />
 
