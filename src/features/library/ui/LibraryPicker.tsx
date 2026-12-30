@@ -318,6 +318,48 @@ function ImportDone({
             lists, so we used those instead of making copies.
           </p>
         )}
+        {result.priced.length > 0 && (
+          <div
+            role="note"
+            className="mt-5 rounded-xl bg-lagoon-tint px-4 py-3 text-sm text-ink"
+          >
+            <p className="font-semibold">Prices can be changed</p>
+            <p className="mt-0.5 text-ink-soft">
+              These came with suggested prices and costs from the library.
+              They&apos;re your copies now: change them to match your own rates
+              any time.
+            </p>
+            <ul className="mt-2 space-y-1">
+              {result.priced
+                .filter((p) => p.kind === "hotel")
+                .map((h) => (
+                  <li key={h.id}>
+                    <Link
+                      href={`/dashboard/hotels/${h.id}`}
+                      className="font-medium text-lagoon-deep underline"
+                    >
+                      {h.name}
+                    </Link>{" "}
+                    · room rates
+                  </li>
+                ))}
+              {result.priced.some((p) => p.kind === "service") && (
+                <li>
+                  <Link
+                    href="/dashboard/services"
+                    className="font-medium text-lagoon-deep underline"
+                  >
+                    {result.priced
+                      .filter((p) => p.kind === "service")
+                      .map((p) => p.name)
+                      .join(", ")}
+                  </Link>{" "}
+                  · service prices
+                </li>
+              )}
+            </ul>
+          </div>
+        )}
         {result.needsRates.length > 0 && (
           <div className="mt-5 rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-900">
             <p className="font-semibold">Set your rates</p>

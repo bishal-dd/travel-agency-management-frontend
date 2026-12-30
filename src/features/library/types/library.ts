@@ -124,4 +124,6 @@ export type ImportResult = {
   itineraries: number;
   reused: number;
   needsRates: { kind: "hotel" | "service"; id: string; name: string }[];
+  /** Copies that came with the library's prices; the agency may change them. */
+  priced: { kind: "hotel" | "service"; id: string; name: string }[];
 };
