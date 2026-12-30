@@ -1,5 +1,6 @@
 "use client";
 
+import { ImportFromLibraryButton } from "../library/ui/ImportFromLibraryButton";
 import { useEffect, useState } from "react";
 import { Clock, Plus, Ticket } from "lucide-react";
 import { formatDuration, formatPrice } from "@/src/lib/format";
@@ -88,6 +89,7 @@ export function ServicesPage() {
         title="Services"
         description="Transfers, activities, permits and extras you add to packages and itineraries."
         addLabel="Add service"
+        extra={<ImportFromLibraryButton kind="service" />}
         onAdd={openAdd}
       />
 

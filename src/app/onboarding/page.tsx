@@ -1,6 +1,6 @@
 "use client";
 
-import { useLayoutEffect, useState, type FormEvent } from "react";
+import { useCallback, useLayoutEffect, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { Building2, Check, Link2, UserPlus } from "lucide-react";
 import { authClient } from "@/src/lib/auth-client";
@@ -15,6 +15,7 @@ import {
   LogoMark,
 } from "@/src/components/ui";
 import { routes } from "@/src/config/routes";
+import { OnboardingLibraryStep } from "@/src/features/library/ui/OnboardingLibraryStep";
 
 const NAME_MIN_LENGTH = 2;
 const NAME_MAX_LENGTH = 100;
@@ -60,6 +61,14 @@ export default function OnboardingPage() {
   const [error, setError] = useState("");
   const [isCreating, setIsCreating] = useState(false);
   const [isRedirecting, setIsRedirecting] = useState(false);
+  /** Set once the agency exists: the library step, before the dashboard. */
+  const [createdName, setCreatedName] = useState<string | null>(null);
+
+  const openDashboard = useCallback(() => {
+    setIsRedirecting(true);
+    router.replace(routes.dashboard.overview);
+    router.refresh();
+  }, [router]);
 
   useLayoutEffect(() => {
     return () => {
@@ -122,9 +131,7 @@ export default function OnboardingPage() {
         return;
       }
 
-      setIsRedirecting(true);
-      router.replace(routes.dashboard.overview);
-      router.refresh();
+      setCreatedName(organization.name);
     } catch {
       setError("Unable to connect to the server.");
     } finally {
@@ -156,6 +163,18 @@ export default function OnboardingPage() {
     );
   }
 
+  if (createdName)
+    return isRedirecting ? (
+      <CenteredCard>
+        <Spinner label="Opening your dashboard..." className="mt-5" />
+      </CenteredCard>
+    ) : (
+      <OnboardingLibraryStep
+        agencyName={createdName}
+        onFinish={openDashboard}
+      />
+    );
+
   const firstName = session.user.name?.trim().split(/\s+/)[0];
 
   return (
@@ -169,7 +188,9 @@ export default function OnboardingPage() {
         <main className="flex flex-1 items-center justify-center py-10">
           <div className="w-full max-w-[26rem]">
             <p className="text-sm font-semibold text-lagoon">
-              {firstName ? `Welcome, ${firstName}` : "Welcome to Help Make Travel"}
+              {firstName
+                ? `Welcome, ${firstName}`
+                : "Welcome to Help Make Travel"}
             </p>
             <h1 className="font-display mt-2 text-4xl leading-tight font-medium">
               Create your travel agency

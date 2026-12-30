@@ -9,11 +9,14 @@ export function ListHeader({
   description,
   addLabel,
   onAdd,
+  extra,
 }: {
   title: string;
   description: string;
   addLabel: string;
   onAdd: () => void;
+  /** Shown before the Add button, e.g. "Import from library". */
+  extra?: React.ReactNode;
 }) {
   return (
     <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
@@ -21,13 +24,16 @@ export function ListHeader({
         <h1 className="text-2xl font-bold tracking-tight text-ink">{title}</h1>
         <p className="mt-1 text-sm text-ink-soft">{description}</p>
       </div>
-      <button
-        type="button"
-        onClick={onAdd}
-        className="inline-flex h-10 shrink-0 items-center gap-2 self-start rounded-full bg-ink px-5 text-sm font-semibold text-white transition-colors hover:bg-lagoon-deep sm:self-auto"
-      >
-        <Plus size={16} /> {addLabel}
-      </button>
+      <div className="flex flex-wrap gap-2 self-start sm:self-auto">
+        {extra}
+        <button
+          type="button"
+          onClick={onAdd}
+          className="inline-flex h-10 shrink-0 items-center gap-2 rounded-full bg-ink px-5 text-sm font-semibold text-white transition-colors hover:bg-lagoon-deep"
+        >
+          <Plus size={16} /> {addLabel}
+        </button>
+      </div>
     </div>
   );
 }
