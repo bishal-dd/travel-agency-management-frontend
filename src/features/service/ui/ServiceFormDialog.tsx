@@ -23,7 +23,7 @@ import {
   SelectValue,
 } from "@/src/components/ui/select";
 
-const CATEGORIES = [
+export const CATEGORIES = [
   "Transfer",
   "Sightseeing",
   "Activity",
@@ -37,7 +37,7 @@ const CATEGORIES = [
 /** BTN first; add any ISO 4217 code your agency prices in. */
 const CURRENCIES = ["BTN", "USD", "INR", "EUR"];
 
-const DURATION_PRESETS: { label: string; minutes: number }[] = [
+export const DURATION_PRESETS: { label: string; minutes: number }[] = [
   { label: "30 min", minutes: 30 },
   { label: "1 h", minutes: 60 },
   { label: "2 h", minutes: 120 },

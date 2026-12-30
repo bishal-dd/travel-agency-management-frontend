@@ -7,18 +7,16 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 import {
-  adminAgencySources,
+  adminCreateLibraryItem,
   adminDeleteLibraryItem,
   adminGetLibraryItem,
   adminListLibrary,
-  adminPublish,
-  adminRefreshLibraryItem,
   adminUpdateLibraryItem,
   getLibraryItem,
   importFromLibrary,
   listLibrary,
 } from "../api/library";
-import type { LibraryKind, LibraryStatus } from "../types/library";
+import type { LibraryData, LibraryKind, LibraryStatus } from "../types/library";
 
 // ---------- agencies ----------
 
@@ -75,40 +73,25 @@ export function useAdminLibraryItem(id: string) {
   });
 }
 
-export function useAdminAgencySources(organizationId: string | null) {
-  return useQuery({
-    queryKey: ["admin", "library", "sources", organizationId],
-    queryFn: () => adminAgencySources(organizationId!),
-    enabled: !!organizationId,
-  });
-}
-
 function useRefreshAdminLibrary() {
   const queryClient = useQueryClient();
   return () =>
     queryClient.invalidateQueries({ queryKey: ["admin", "library"] });
 }
 
-export function useAdminPublish() {
+export function useAdminCreateLibraryItem() {
   const refresh = useRefreshAdminLibrary();
-  return useMutation({ mutationFn: adminPublish, onSuccess: refresh });
+  return useMutation({
+    mutationFn: adminCreateLibraryItem,
+    onSuccess: refresh,
+  });
 }
 
 export function useAdminUpdateLibraryItem(id: string) {
   const refresh = useRefreshAdminLibrary();
   return useMutation({
-    mutationFn: (input: {
-      status?: LibraryStatus;
-      fields?: Record<string, unknown>;
-    }) => adminUpdateLibraryItem(id, input),
-    onSuccess: refresh,
-  });
-}
-
-export function useAdminRefreshLibraryItem(id: string) {
-  const refresh = useRefreshAdminLibrary();
-  return useMutation({
-    mutationFn: () => adminRefreshLibraryItem(id),
+    mutationFn: (input: { status?: LibraryStatus; data?: LibraryData }) =>
+      adminUpdateLibraryItem(id, input),
     onSuccess: refresh,
   });
 }

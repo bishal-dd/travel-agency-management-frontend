@@ -17,7 +17,7 @@ import {
   SelectValue,
 } from "@/src/components/ui/select";
 
-const ROOM_TYPES = [
+export const ROOM_TYPES = [
   "Single",
   "Double",
   "Twin",

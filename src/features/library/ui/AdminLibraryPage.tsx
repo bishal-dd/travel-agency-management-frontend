@@ -3,21 +3,11 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Check, Loader2, Plus, RefreshCw, Search } from "lucide-react";
-import { Modal } from "@/src/features/hotel/ui/Modal";
+import { Plus, Search } from "lucide-react";
 import { PageHeader } from "@/src/features/admin/ui/AdminShell";
 import { relative } from "@/src/features/admin/ui/format";
-import { useAdminAgencies } from "@/src/features/admin/hooks/useAdmin";
-import {
-  useAdminAgencySources,
-  useAdminLibrary,
-  useAdminPublish,
-} from "../hooks/useLibrary";
-import {
-  KIND_LABEL,
-  type LibraryKind,
-  type SourceRecord,
-} from "../types/library";
+import { useAdminLibrary } from "../hooks/useLibrary";
+import { KIND_LABEL, type LibraryKind } from "../types/library";
 
 const FILTERS: { value: LibraryKind | ""; label: string }[] = [
   { value: "", label: "All" },
@@ -55,7 +45,6 @@ export function AdminLibraryPage() {
   const [kind, setKind] = useState<LibraryKind | "">("");
   const [input, setInput] = useState("");
   const search = useDebounced(input);
-  const [adding, setAdding] = useState(false);
   const { data, isPending, error, isPlaceholderData } = useAdminLibrary({
     kind: kind || undefined,
     search: search || undefined,
@@ -65,16 +54,20 @@ export function AdminLibraryPage() {
     <div>
       <PageHeader
         title="Library"
-        description="Hotels, services and itineraries every agency can import. Rates and costs are never copied: each agency sets its own."
+        description="Hotels, services and itineraries every agency can import, prices included. Each agency can change its copy."
         actions={
-          <button
-            type="button"
-            onClick={() => setAdding(true)}
-            className="inline-flex h-10 items-center gap-2 rounded-full bg-ink px-5 text-sm font-semibold text-white hover:bg-lagoon-deep"
-          >
-            <Plus size={16} aria-hidden="true" />
-            Add from an agency
-          </button>
+          <div className="flex flex-wrap gap-2">
+            {(["hotel", "service", "itinerary"] as const).map((k) => (
+              <Link
+                key={k}
+                href={`/admin/library/new?kind=${k}`}
+                className="inline-flex h-10 items-center gap-2 rounded-full bg-ink px-5 text-sm font-semibold text-white hover:bg-lagoon-deep"
+              >
+                <Plus size={16} aria-hidden="true" />
+                New {KIND_LABEL[k].one.toLowerCase()}
+              </Link>
+            ))}
+          </div>
         }
       />
 
@@ -140,8 +133,7 @@ export function AdminLibraryPage() {
             </p>
             {!search && !kind && (
               <p className="mt-1 text-sm text-ink-soft">
-                Add hotels, services and itineraries from an agency, such as
-                your demo agency.
+                Add hotels and services first, then itineraries that use them.
               </p>
             )}
           </div>
@@ -152,7 +144,7 @@ export function AdminLibraryPage() {
                 <th className="w-[40%] px-5 py-3 font-medium">Name</th>
                 <th className="px-3 py-3 font-medium">Kind</th>
                 <th className="hidden px-3 py-3 font-medium md:table-cell">
-                  From
+                  Updated
                 </th>
                 <th className="hidden px-3 py-3 text-right font-medium sm:table-cell">
                   Imported by
@@ -185,10 +177,7 @@ export function AdminLibraryPage() {
                     {KIND_LABEL[item.kind].one}
                   </td>
                   <td className="hidden max-w-0 truncate px-3 py-3 text-ink-soft md:table-cell">
-                    {item.sourceName ?? "Deleted agency"}
-                    <span className="block text-xs">
-                      Updated {relative(item.updatedAt)}
-                    </span>
+                    {relative(item.updatedAt)}
                   </td>
                   <td className="hidden px-3 py-3 text-right text-ink tabular-nums sm:table-cell">
                     {item.imports} {item.imports === 1 ? "agency" : "agencies"}
@@ -202,192 +191,6 @@ export function AdminLibraryPage() {
           </table>
         )}
       </div>
-
-      <Modal
-        open={adding}
-        onClose={() => setAdding(false)}
-        title="Add from an agency"
-        description="Pick an agency, then add its hotels, services or itineraries. An itinerary brings its hotels, services and day photos along."
-      >
-        {adding && <AddFromAgency />}
-      </Modal>
     </div>
-  );
-}
-
-function AddFromAgency() {
-  const [input, setInput] = useState("");
-  const search = useDebounced(input);
-  const [agencyId, setAgencyId] = useState<string | null>(null);
-  const agencies = useAdminAgencies({ search, status: "", page: 1 });
-  const sources = useAdminAgencySources(agencyId);
-
-  if (agencyId)
-    return (
-      <div className="flex min-h-0 flex-col">
-        <div className="flex items-center justify-between gap-3 border-b border-line px-6 py-3">
-          <p className="min-w-0 truncate text-sm font-semibold text-ink">
-            {sources.data?.agency.name ?? "Loading…"}
-          </p>
-          <button
-            type="button"
-            onClick={() => setAgencyId(null)}
-            className="shrink-0 text-sm font-medium text-lagoon-deep hover:underline"
-          >
-            Change agency
-          </button>
-        </div>
-        <div className="min-h-0 flex-1 overflow-y-auto px-6 py-4">
-          {sources.isPending ? (
-            <Loader2 className="mx-auto animate-spin text-ink-soft" />
-          ) : sources.error ? (
-            <p className="text-sm text-red-700">{sources.error.message}</p>
-          ) : (
-            <div className="space-y-6">
-              <SourceSection
-                kind="itinerary"
-                agencyId={agencyId}
-                rows={sources.data.itineraries}
-              />
-              <SourceSection
-                kind="hotel"
-                agencyId={agencyId}
-                rows={sources.data.hotels}
-              />
-              <SourceSection
-                kind="service"
-                agencyId={agencyId}
-                rows={sources.data.services}
-              />
-            </div>
-          )}
-        </div>
-      </div>
-    );
-
-  return (
-    <div className="flex min-h-0 flex-col px-6 py-4">
-      <div className="relative">
-        <Search
-          size={16}
-          className="absolute top-1/2 left-3.5 -translate-y-1/2 text-ink-soft"
-          aria-hidden="true"
-        />
-        <input
-          type="search"
-          autoFocus
-          value={input}
-          onChange={(e) => setInput(e.target.value)}
-          placeholder="Find an agency"
-          aria-label="Find an agency"
-          className={searchCls}
-        />
-      </div>
-      <ul className="mt-3 max-h-[50dvh] divide-y divide-line overflow-y-auto">
-        {agencies.isPending ? (
-          <li className="py-6 text-center">
-            <Loader2 className="mx-auto animate-spin text-ink-soft" />
-          </li>
-        ) : !agencies.data?.data.length ? (
-          <li className="py-6 text-center text-sm text-ink-soft">
-            No agencies match.
-          </li>
-        ) : (
-          agencies.data.data.map((a) => (
-            <li key={a.id}>
-              <button
-                type="button"
-                onClick={() => setAgencyId(a.id)}
-                className="flex w-full items-center justify-between gap-3 px-2 py-3 text-left hover:bg-mist/60"
-              >
-                <span className="min-w-0 truncate font-medium text-ink">
-                  {a.name}
-                </span>
-                <span className="shrink-0 text-xs text-ink-soft">
-                  {a.owners ?? ""}
-                </span>
-              </button>
-            </li>
-          ))
-        )}
-      </ul>
-    </div>
-  );
-}
-
-function SourceSection({
-  kind,
-  agencyId,
-  rows,
-}: {
-  kind: LibraryKind;
-  agencyId: string;
-  rows: SourceRecord[];
-}) {
-  return (
-    <section>
-      <h3 className="text-xs font-semibold tracking-wide text-ink-soft uppercase">
-        {KIND_LABEL[kind].many} · {rows.length}
-      </h3>
-      {!rows.length ? (
-        <p className="mt-2 text-sm text-ink-soft">None.</p>
-      ) : (
-        <ul className="mt-2 divide-y divide-line rounded-xl border border-line">
-          {rows.map((r) => (
-            <SourceRow key={r.id} kind={kind} agencyId={agencyId} row={r} />
-          ))}
-        </ul>
-      )}
-    </section>
-  );
-}
-
-function SourceRow({
-  kind,
-  agencyId,
-  row,
-}: {
-  kind: LibraryKind;
-  agencyId: string;
-  row: SourceRecord;
-}) {
-  const publish = useAdminPublish();
-  const inLibrary = !!row.libraryItemId;
-  return (
-    <li className="flex items-center justify-between gap-3 px-3 py-2.5">
-      <div className="min-w-0">
-        <p className="truncate text-sm font-medium text-ink">{row.name}</p>
-        <p className="truncate text-xs text-ink-soft">
-          {row.detail || "—"}
-          {inLibrary && " · in the library"}
-        </p>
-        {publish.error && (
-          <p className="text-xs text-red-700">{publish.error.message}</p>
-        )}
-      </div>
-      <button
-        type="button"
-        disabled={publish.isPending}
-        onClick={() =>
-          publish.mutate({ organizationId: agencyId, kind, id: row.id })
-        }
-        className={`inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full px-4 text-sm font-semibold disabled:opacity-60 ${
-          inLibrary
-            ? "text-ink ring-1 ring-line ring-inset hover:ring-ink/40"
-            : "bg-ink text-white hover:bg-lagoon-deep"
-        }`}
-      >
-        {publish.isPending ? (
-          <Loader2 size={14} className="animate-spin" aria-hidden="true" />
-        ) : publish.isSuccess ? (
-          <Check size={14} aria-hidden="true" />
-        ) : inLibrary ? (
-          <RefreshCw size={14} aria-hidden="true" />
-        ) : (
-          <Plus size={14} aria-hidden="true" />
-        )}
-        {inLibrary ? "Update" : "Add"}
-      </button>
-    </li>
   );
 }

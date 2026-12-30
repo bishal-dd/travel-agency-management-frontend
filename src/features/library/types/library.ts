@@ -26,6 +26,13 @@ export type LibraryHotelData = {
     maxAdults: number;
     maxChildren: number;
     totalRooms: number;
+    /** High season price and cost per room per night ("1500.00"); null = not set. */
+    ratePrice: string | null;
+    rateCost: string | null;
+    /** Low season; null = same as high season. */
+    lowPrice: string | null;
+    lowCost: string | null;
+    rateCurrency: string | null;
   }[];
   amenities: { name: string; description: string | null }[];
 };
@@ -35,6 +42,10 @@ export type LibraryServiceData = {
   description: string | null;
   category: string;
   durationMinutes: number | null;
+  /** Per unit; null = the agency sets it. */
+  price: string | null;
+  cost: string | null;
+  currency: string;
 };
 
 export type LibraryItineraryData = {
@@ -85,26 +96,14 @@ export type AdminLibraryRow = {
   kind: LibraryKind;
   name: string;
   summary: string | null;
+  /** Hotels: the town; services and itineraries: the category. */
+  city: string | null;
+  category: string | null;
   status: LibraryStatus;
   sourceOrganizationId: string | null;
   sourceName: string | null;
   imports: number;
   updatedAt: string;
-};
-
-/** An agency's own record, and whether it's already in the library. */
-export type SourceRecord = {
-  id: string;
-  name: string;
-  detail: string | null;
-  libraryItemId: string | null;
-};
-
-export type AgencySources = {
-  agency: { id: string; name: string };
-  hotels: SourceRecord[];
-  services: SourceRecord[];
-  itineraries: SourceRecord[];
 };
 
 /** A row in an agency's import list. */

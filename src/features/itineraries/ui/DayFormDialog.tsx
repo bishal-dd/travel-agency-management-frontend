@@ -9,7 +9,12 @@ import { formatPrice } from "@/src/lib/format";
 import { Field, inputCls } from "../../shared/components/FormBits";
 import { TagInput } from "../../shared/components/TagInput";
 import { DESTINATIONS, MEALS } from "../constants/itinerary";
-import { Meal } from "../types/itinerary";
+import type {
+  ItineraryHotelSummary,
+  ItineraryServiceSummary,
+  Meal,
+} from "../types/itinerary";
+import type { uploadDayImage } from "../api/dayImages";
 import { DraftDay } from "../utils/editorState";
 import { DayPhotos } from "./DayPhotos";
 import {
@@ -39,7 +44,17 @@ type Props = {
 };
 
 /** Edits one day in memory. Nothing is sent to the server until the editor's Save. */
-export function DayFormDialog({
+export function DayFormDialog(props: Props) {
+  const { hotels } = useHotels({ status: "active", limit: PICKER_LIMIT });
+  const { services } = useServices({ status: "active", limit: PICKER_LIMIT });
+  return <DayFormDialogView {...props} hotels={hotels} services={services} />;
+}
+
+/**
+ * The day form itself, with the hotels and services to pick from passed in:
+ * the agency's own (above), or the shared library's (HMT admin).
+ */
+export function DayFormDialogView({
   open,
   dayNumber,
   initial,
@@ -48,15 +63,21 @@ export function DayFormDialog({
   withServices = true,
   subtitle = "Changes are kept until you save the itinerary.",
   focusPhotos = false,
-}: Props) {
+  hotels,
+  services,
+  uploadImage,
+  noServicesText = "No active services yet. Add them on the Services page.",
+}: Props & {
+  hotels: ItineraryHotelSummary[];
+  services: ItineraryServiceSummary[];
+  uploadImage?: typeof uploadDayImage;
+  noServicesText?: string;
+}) {
   const photosRef = useRef<HTMLDivElement>(null);
   const [day, setDay] = useState<DraftDay | null>(initial);
   const [titleError, setTitleError] = useState<string>();
   const [serviceQuery, setServiceQuery] = useState("");
   const [uploading, setUploading] = useState(false);
-
-  const { hotels } = useHotels({ status: "active", limit: PICKER_LIMIT });
-  const { services } = useServices({ status: "active", limit: PICKER_LIMIT });
 
   useEffect(() => {
     if (!open) return;
@@ -220,6 +241,7 @@ export function DayFormDialog({
                   )
                 }
                 onBusyChange={setUploading}
+                upload={uploadImage}
               />
             </div>
           </Field>
@@ -312,8 +334,9 @@ export function DayFormDialog({
                           {service.name}
                         </p>
                         <p className="text-xs text-ink-soft">
-                          {service.category} ·{" "}
-                          {formatPrice(service.price, service.currency)}
+                          {service.category}
+                          {service.price &&
+                            ` · ${formatPrice(service.price, service.currency)}`}
                           {service.status === "inactive" && " · inactive"}
                         </p>
                       </div>
@@ -400,7 +423,9 @@ export function DayFormDialog({
                           {s.name}
                         </span>
                         <span className="shrink-0 text-xs text-ink-soft">
-                          {formatPrice(s.price, s.currency)}
+                          {s.price
+                            ? formatPrice(s.price, s.currency)
+                            : s.category}
                         </span>
                       </button>
                     </li>
@@ -409,7 +434,7 @@ export function DayFormDialog({
               ) : (
                 <p className="mt-2 text-xs text-ink-soft">
                   {services.length === 0
-                    ? "No active services yet. Add them on the Services page."
+                    ? noServicesText
                     : "No more matching services."}
                 </p>
               )}

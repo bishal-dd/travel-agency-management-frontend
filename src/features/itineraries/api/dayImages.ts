@@ -47,6 +47,8 @@ async function shrink(file: File): Promise<Blob> {
 export async function uploadDayImage(
   file: File,
   onProgress: (fraction: number) => void = () => {},
+  /** The signing endpoint: the agency's day photos, or the library's (admin). */
+  endpoint = "/day-images/upload",
 ): Promise<DayImage> {
   if (!DAY_IMAGE_TYPES.includes(file.type))
     throw new Error("Use a JPG, PNG or WebP photo.");
@@ -56,7 +58,7 @@ export async function uploadDayImage(
   } catch {
     throw new Error("That photo couldn't be read. Try a JPG or PNG.");
   }
-  const res = await fetch(`${BACKEND_URL}/day-images/upload`, {
+  const res = await fetch(`${BACKEND_URL}${endpoint}`, {
     method: "POST",
     credentials: "include",
     headers: { "Content-Type": "application/json" },

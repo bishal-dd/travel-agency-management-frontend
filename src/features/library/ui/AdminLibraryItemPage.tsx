@@ -2,49 +2,90 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { useParams, useRouter } from "next/navigation";
-import {
-  ArrowLeft,
-  BedDouble,
-  Eye,
-  EyeOff,
-  Loader2,
-  MapPin,
-  RefreshCw,
-  Trash2,
-} from "lucide-react";
-import { Field, inputCls } from "@/src/features/shared/components/FormBits";
+import { useParams, useRouter, useSearchParams } from "next/navigation";
+import { ArrowLeft, Eye, EyeOff, Trash2 } from "lucide-react";
 import { relative } from "@/src/features/admin/ui/format";
 import {
+  useAdminCreateLibraryItem,
   useAdminDeleteLibraryItem,
   useAdminLibraryItem,
-  useAdminRefreshLibraryItem,
   useAdminUpdateLibraryItem,
 } from "../hooks/useLibrary";
 import {
   KIND_LABEL,
-  type LibraryHotelData,
   type LibraryItem,
-  type LibraryItineraryData,
+  type LibraryKind,
 } from "../types/library";
 import { LibraryStatusPill } from "./AdminLibraryPage";
+import { EMPTY, LibraryEditor } from "./LibraryEditor";
 
 const btn =
   "inline-flex h-10 items-center gap-2 rounded-full px-4 text-sm font-semibold ring-1 ring-line ring-inset text-ink hover:ring-ink/40 disabled:opacity-60";
 
+function BackLink() {
+  return (
+    <Link
+      href="/admin/library"
+      className="inline-flex items-center gap-1.5 text-sm font-medium text-ink-soft hover:text-ink"
+    >
+      <ArrowLeft size={16} aria-hidden="true" />
+      Library
+    </Link>
+  );
+}
+
+/** /admin/library/new?kind=hotel: type in a new library item. */
+export function AdminLibraryNewPage() {
+  const params = useSearchParams();
+  const router = useRouter();
+  const raw = params.get("kind");
+  const kind: LibraryKind =
+    raw === "service" || raw === "itinerary" ? raw : "hotel";
+  const create = useAdminCreateLibraryItem();
+
+  return (
+    <div className="max-w-4xl">
+      <BackLink />
+      <p className="mt-4 text-xs font-semibold tracking-wide text-ink-soft uppercase">
+        New {KIND_LABEL[kind].one.toLowerCase()}
+      </p>
+      <h1 className="mt-1 text-2xl font-bold tracking-tight text-ink">
+        Add {KIND_LABEL[kind].one.toLowerCase()} to the library
+      </h1>
+      <p className="mt-1 text-sm text-ink-soft">
+        Every agency can import it once it&apos;s saved.
+      </p>
+      <div className="mt-6">
+        <LibraryEditor
+          key={kind}
+          kind={kind}
+          initial={EMPTY[kind]}
+          saving={create.isPending}
+          error={create.error}
+          submitLabel="Add to library"
+          onSave={(data) =>
+            create.mutate(
+              { kind, data },
+              {
+                onSuccess: (item) =>
+                  router.replace(`/admin/library/${item.id}`),
+              },
+            )
+          }
+        />
+      </div>
+    </div>
+  );
+}
+
+/** /admin/library/[itemId]: edit, hide or remove a library item. */
 export function AdminLibraryItemPage() {
   const { itemId } = useParams<{ itemId: string }>();
   const { data: item, isPending, error } = useAdminLibraryItem(itemId);
 
   return (
     <div className="max-w-4xl">
-      <Link
-        href="/admin/library"
-        className="inline-flex items-center gap-1.5 text-sm font-medium text-ink-soft hover:text-ink"
-      >
-        <ArrowLeft size={16} aria-hidden="true" />
-        Library
-      </Link>
+      <BackLink />
       {isPending ? (
         <div className="mt-6 h-40 animate-pulse rounded-2xl bg-mist/70" />
       ) : error ? (
@@ -52,7 +93,7 @@ export function AdminLibraryItemPage() {
           Couldn&apos;t load: {error.message}
         </p>
       ) : (
-        <ItemView key={item.updatedAt} item={item} />
+        <ItemView item={item} />
       )}
     </div>
   );
@@ -61,11 +102,9 @@ export function AdminLibraryItemPage() {
 function ItemView({ item }: { item: LibraryItem }) {
   const router = useRouter();
   const update = useAdminUpdateLibraryItem(item.id);
-  const refresh = useAdminRefreshLibraryItem(item.id);
+  const status = useAdminUpdateLibraryItem(item.id);
   const remove = useAdminDeleteLibraryItem();
   const [confirmRemove, setConfirmRemove] = useState(false);
-  const busy = update.isPending || refresh.isPending || remove.isPending;
-  const failure = update.error ?? refresh.error ?? remove.error;
 
   return (
     <>
@@ -86,9 +125,9 @@ function ItemView({ item }: { item: LibraryItem }) {
         <div className="flex flex-wrap gap-2">
           <button
             type="button"
-            disabled={busy}
+            disabled={status.isPending}
             onClick={() =>
-              update.mutate({
+              status.mutate({
                 status: item.status === "published" ? "hidden" : "published",
               })
             }
@@ -101,29 +140,9 @@ function ItemView({ item }: { item: LibraryItem }) {
             )}
             {item.status === "published" ? "Hide" : "Publish"}
           </button>
-          {item.sourceId && (
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() => refresh.mutate()}
-              className={btn}
-              title="Copy it again from the agency it came from"
-            >
-              {refresh.isPending ? (
-                <Loader2
-                  size={15}
-                  className="animate-spin"
-                  aria-hidden="true"
-                />
-              ) : (
-                <RefreshCw size={15} aria-hidden="true" />
-              )}
-              Update from agency
-            </button>
-          )}
           <button
             type="button"
-            disabled={busy}
+            disabled={remove.isPending}
             onClick={() => setConfirmRemove(true)}
             className={`${btn} text-red-700`}
           >
@@ -168,276 +187,26 @@ function ItemView({ item }: { item: LibraryItem }) {
           </span>
         </div>
       )}
-      {failure && (
+      {(status.error || remove.error) && (
         <p role="alert" className="mt-4 text-sm text-red-700">
-          {failure.message}
+          {(status.error ?? remove.error)!.message}
         </p>
       )}
 
-      <EditForm item={item} />
-
-      {item.kind === "hotel" && (
-        <HotelDetails data={item.data as LibraryHotelData} />
-      )}
-      {item.kind === "itinerary" && <ItineraryDetails item={item} />}
+      <div className="mt-6">
+        <LibraryEditor
+          // Starts again from what was saved once the saved item loads.
+          key={item.updatedAt}
+          kind={item.kind}
+          initial={item.data}
+          imageUrls={item.imageUrls}
+          saving={update.isPending}
+          error={update.error}
+          saved={update.isSuccess}
+          submitLabel="Save changes"
+          onSave={(data) => update.mutate({ data })}
+        />
+      </div>
     </>
-  );
-}
-
-// ---------- edit the record's own fields ----------
-
-type FieldDef = {
-  key: string;
-  label: string;
-  type?: "text" | "textarea" | "number" | "list";
-  hint?: string;
-};
-
-const FIELDS: Record<LibraryItem["kind"], FieldDef[]> = {
-  hotel: [
-    { key: "name", label: "Name" },
-    { key: "city", label: "Town" },
-    { key: "address", label: "Address" },
-    { key: "country", label: "Country" },
-    { key: "starRating", label: "Stars", type: "number" },
-    { key: "contactNumber", label: "Phone" },
-    { key: "email", label: "Email" },
-    { key: "website", label: "Website" },
-    { key: "description", label: "Description", type: "textarea" },
-  ],
-  service: [
-    { key: "name", label: "Name" },
-    { key: "category", label: "Category" },
-    { key: "durationMinutes", label: "Duration (minutes)", type: "number" },
-    { key: "description", label: "Description", type: "textarea" },
-  ],
-  itinerary: [
-    { key: "name", label: "Name" },
-    { key: "category", label: "Category" },
-    {
-      key: "destinations",
-      label: "Destinations",
-      type: "list",
-      hint: "Separate with commas.",
-    },
-    { key: "description", label: "Description", type: "textarea" },
-    {
-      key: "inclusions",
-      label: "Included",
-      type: "list",
-      hint: "One per line.",
-    },
-    {
-      key: "exclusions",
-      label: "Not included",
-      type: "list",
-      hint: "One per line.",
-    },
-  ],
-};
-
-function toText(value: unknown, def: FieldDef) {
-  if (value == null) return "";
-  if (Array.isArray(value))
-    return value.join(def.key === "destinations" ? ", " : "\n");
-  return String(value);
-}
-
-function fromText(text: string, def: FieldDef) {
-  const t = text.trim();
-  if (def.type === "number") return t ? Number(t) : null;
-  if (def.type === "list")
-    return t
-      .split(def.key === "destinations" ? "," : "\n")
-      .map((s) => s.trim())
-      .filter(Boolean);
-  if (
-    def.key === "description" ||
-    !["name", "city", "address", "category", "country"].includes(def.key)
-  )
-    return t || null;
-  return t;
-}
-
-function EditForm({ item }: { item: LibraryItem }) {
-  const defs = FIELDS[item.kind];
-  const data = item.data as unknown as Record<string, unknown>;
-  const [values, setValues] = useState(() =>
-    Object.fromEntries(defs.map((d) => [d.key, toText(data[d.key], d)])),
-  );
-  const update = useAdminUpdateLibraryItem(item.id);
-  const changed = defs.some((d) => values[d.key] !== toText(data[d.key], d));
-
-  return (
-    <form
-      onSubmit={(e) => {
-        e.preventDefault();
-        update.mutate({
-          fields: Object.fromEntries(
-            defs.map((d) => [d.key, fromText(values[d.key] ?? "", d)]),
-          ),
-        });
-      }}
-      className="mt-6 rounded-2xl border border-line bg-white"
-    >
-      <div className="border-b border-line px-5 py-4">
-        <h2 className="font-semibold text-ink">Details</h2>
-        <p className="mt-0.5 text-sm text-ink-soft">
-          {item.kind === "service"
-            ? "What agencies get. They set their own price after importing."
-            : item.kind === "hotel"
-              ? "What agencies get. Rooms come from the agency it was added from; agencies set their own rates."
-              : "What agencies get. Days, hotels and photos come from the agency it was added from: change them there, then Update from agency."}
-        </p>
-      </div>
-      <div className="grid gap-4 px-5 py-5 sm:grid-cols-2">
-        {defs.map((d) => (
-          <Field
-            key={d.key}
-            label={d.label}
-            htmlFor={`lib-${d.key}`}
-            hint={d.hint}
-            className={
-              d.type === "textarea" ||
-              (d.type === "list" && d.key !== "destinations")
-                ? "sm:col-span-2"
-                : ""
-            }
-          >
-            {d.type === "textarea" ||
-            (d.type === "list" && d.key !== "destinations") ? (
-              <textarea
-                id={`lib-${d.key}`}
-                value={values[d.key]}
-                onChange={(e) =>
-                  setValues((v) => ({ ...v, [d.key]: e.target.value }))
-                }
-                rows={d.type === "textarea" ? 5 : 4}
-                className={`${inputCls} h-auto py-2 leading-relaxed`}
-              />
-            ) : (
-              <input
-                id={`lib-${d.key}`}
-                inputMode={d.type === "number" ? "numeric" : undefined}
-                value={values[d.key]}
-                onChange={(e) =>
-                  setValues((v) => ({ ...v, [d.key]: e.target.value }))
-                }
-                className={inputCls}
-              />
-            )}
-          </Field>
-        ))}
-      </div>
-      <div className="flex items-center justify-end gap-3 border-t border-line px-5 py-3">
-        {update.error && (
-          <p className="mr-auto text-sm text-red-700">{update.error.message}</p>
-        )}
-        {update.isSuccess && !changed && (
-          <p className="mr-auto text-sm text-emerald-700">Saved.</p>
-        )}
-        <button
-          type="submit"
-          disabled={!changed || update.isPending}
-          className="inline-flex h-10 items-center gap-2 rounded-full bg-ink px-5 text-sm font-semibold text-white hover:bg-lagoon-deep disabled:opacity-40"
-        >
-          {update.isPending && (
-            <Loader2 size={15} className="animate-spin" aria-hidden="true" />
-          )}
-          Save
-        </button>
-      </div>
-    </form>
-  );
-}
-
-// ---------- read-only parts ----------
-
-function HotelDetails({ data }: { data: LibraryHotelData }) {
-  return (
-    <section className="mt-6 rounded-2xl border border-line bg-white px-5 py-4">
-      <h2 className="font-semibold text-ink">Rooms · {data.rooms.length}</h2>
-      {data.rooms.length ? (
-        <ul className="mt-3 divide-y divide-line">
-          {data.rooms.map((r) => (
-            <li key={r.name} className="flex items-center gap-3 py-2.5 text-sm">
-              <BedDouble
-                size={16}
-                className="text-ink-soft"
-                aria-hidden="true"
-              />
-              <span className="font-medium text-ink">{r.name}</span>
-              <span className="text-ink-soft">
-                {r.roomType} · up to {r.maxAdults} adult
-                {r.maxAdults === 1 ? "" : "s"}
-                {r.maxChildren ? `, ${r.maxChildren} children` : ""}
-              </span>
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <p className="mt-2 text-sm text-ink-soft">No rooms.</p>
-      )}
-      {!!data.amenities.length && (
-        <>
-          <h2 className="mt-5 font-semibold text-ink">Amenities</h2>
-          <p className="mt-2 text-sm text-ink">
-            {data.amenities.map((a) => a.name).join(" · ")}
-          </p>
-        </>
-      )}
-    </section>
-  );
-}
-
-function ItineraryDetails({ item }: { item: LibraryItem }) {
-  const data = item.data as LibraryItineraryData;
-  const name = (id: string) => item.linked[id]?.name ?? "Removed from library";
-  return (
-    <section className="mt-6 rounded-2xl border border-line bg-white px-5 py-4">
-      <h2 className="font-semibold text-ink">Days · {data.days.length}</h2>
-      <ol className="mt-3 space-y-4">
-        {data.days.map((d, i) => (
-          <li key={i} className="border-l-2 border-line pl-4">
-            <p className="text-xs font-semibold tracking-wide text-ink-soft uppercase">
-              Day {i + 1}
-            </p>
-            <p className="font-semibold text-ink">{d.title}</p>
-            {(d.overnightLocation || d.destination) && (
-              <p className="mt-0.5 flex items-center gap-1 text-sm text-ink-soft">
-                <MapPin size={13} aria-hidden="true" />
-                {d.overnightLocation || d.destination}
-              </p>
-            )}
-            <p className="mt-1 text-sm text-ink-soft">
-              {[
-                d.hotelItemId ? `Hotel: ${name(d.hotelItemId)}` : null,
-                d.services.length
-                  ? `Services: ${d.services.map((s) => `${name(s.itemId)}${s.quantity > 1 ? ` × ${s.quantity}` : ""}`).join(", ")}`
-                  : null,
-                d.meals.length ? `Meals: ${d.meals.join(", ")}` : null,
-              ]
-                .filter(Boolean)
-                .join(" · ")}
-            </p>
-            {!!d.images.length && (
-              <div className="mt-2 flex gap-2">
-                {d.images.map((file) =>
-                  item.imageUrls?.[file] ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img
-                      key={file}
-                      src={item.imageUrls[file]}
-                      alt=""
-                      className="h-16 w-24 rounded-lg object-cover"
-                    />
-                  ) : null,
-                )}
-              </div>
-            )}
-          </li>
-        ))}
-      </ol>
-    </section>
   );
 }

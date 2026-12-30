@@ -1,8 +1,9 @@
+import { uploadDayImage } from "@/src/features/itineraries/api/dayImages";
 import type {
   AdminLibraryRow,
   AgencyLibraryRow,
-  AgencySources,
   ImportResult,
+  LibraryData,
   LibraryItem,
   LibraryKind,
   LibraryStatus,
@@ -78,33 +79,28 @@ export const adminGetLibraryItem = (id: string) =>
     (r) => r.data,
   );
 
-export const adminAgencySources = (organizationId: string) =>
-  send<{ data: AgencySources }>(
-    "GET",
-    `/admin/library/sources/${organizationId}`,
-  ).then((r) => r.data);
-
-export const adminPublish = (input: {
-  organizationId: string;
+export const adminCreateLibraryItem = (input: {
   kind: LibraryKind;
-  id: string;
+  data: LibraryData;
+  status?: LibraryStatus;
 }) =>
-  send<{ data: { id: string } }>("POST", "/admin/library/publish", input).then(
+  send<{ data: { id: string } }>("POST", "/admin/library", input).then(
     (r) => r.data,
   );
 
 export const adminUpdateLibraryItem = (
   id: string,
-  input: { status?: LibraryStatus; fields?: Record<string, unknown> },
+  input: { status?: LibraryStatus; data?: LibraryData },
 ) =>
   send<{ data: LibraryItem }>("PATCH", `/admin/library/${id}`, input).then(
     (r) => r.data,
   );
 
-export const adminRefreshLibraryItem = (id: string) =>
-  send<{ data: { id: string } }>("POST", `/admin/library/${id}/refresh`).then(
-    (r) => r.data,
-  );
-
 export const adminDeleteLibraryItem = (id: string) =>
   send<unknown>("DELETE", `/admin/library/${id}`);
+
+/** A day photo for a library itinerary (the library's own folder). */
+export const uploadLibraryImage = (
+  file: File,
+  onProgress?: (fraction: number) => void,
+) => uploadDayImage(file, onProgress, "/admin/library/images/upload");

@@ -28,22 +28,27 @@ const plural = (n: number, one: string, many: string) =>
 
 /**
  * Pick library items and import copies into the agency. Used in the
- * "Import from library" dialog and in onboarding.
+ * "Import from library" dialog (one kind: the page it's on) and in
+ * onboarding (all kinds, with tabs).
  */
 export function LibraryPicker({
   initialKind = "itinerary",
+  only,
   onCancel,
   cancelLabel = "Cancel",
   onDone,
   doneLabel = "Done",
 }: {
   initialKind?: LibraryKind;
+  /** Show just this kind, with no tabs. */
+  only?: LibraryKind;
   onCancel: () => void;
   cancelLabel?: string;
   onDone: () => void;
   doneLabel?: string;
 }) {
-  const [kind, setKind] = useState<LibraryKind>(initialKind);
+  const [chosenKind, setKind] = useState<LibraryKind>(initialKind);
+  const kind = only ?? chosenKind;
   const [input, setInput] = useState("");
   const [search, setSearch] = useState("");
   useEffect(() => {
@@ -97,32 +102,34 @@ export function LibraryPicker({
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="space-y-3 border-b border-line px-6 py-4">
-        <div
-          className="flex gap-1 overflow-x-auto rounded-full bg-mist p-1"
-          role="group"
-          aria-label="Show"
-        >
-          {ORDER.map((k) => (
-            <button
-              key={k}
-              type="button"
-              onClick={() => setKind(k)}
-              aria-pressed={kind === k}
-              className={`h-9 flex-1 shrink-0 rounded-full px-3.5 text-sm font-medium whitespace-nowrap ${
-                kind === k
-                  ? "bg-white text-ink shadow-sm"
-                  : "text-ink-soft hover:text-ink"
-              }`}
-            >
-              {KIND_LABEL[k].many}
-              {counts[k] > 0 && (
-                <span className="ml-1.5 text-xs text-ink-soft tabular-nums">
-                  {counts[k]}
-                </span>
-              )}
-            </button>
-          ))}
-        </div>
+        {!only && (
+          <div
+            className="flex gap-1 overflow-x-auto rounded-full bg-mist p-1"
+            role="group"
+            aria-label="Show"
+          >
+            {ORDER.map((k) => (
+              <button
+                key={k}
+                type="button"
+                onClick={() => setKind(k)}
+                aria-pressed={kind === k}
+                className={`h-9 flex-1 shrink-0 rounded-full px-3.5 text-sm font-medium whitespace-nowrap ${
+                  kind === k
+                    ? "bg-white text-ink shadow-sm"
+                    : "text-ink-soft hover:text-ink"
+                }`}
+              >
+                {KIND_LABEL[k].many}
+                {counts[k] > 0 && (
+                  <span className="ml-1.5 text-xs text-ink-soft tabular-nums">
+                    {counts[k]}
+                  </span>
+                )}
+              </button>
+            ))}
+          </div>
+        )}
         <div className="relative">
           <Search
             size={16}
@@ -245,7 +252,7 @@ export function LibraryPicker({
       )}
       <div className="flex items-center gap-2 border-t border-line px-6 py-4">
         <p className="mr-auto text-xs text-ink-soft">
-          Copies are yours to edit. Rates aren&apos;t copied: you set your own.
+          Copies are yours to edit, prices included.
         </p>
         <button
           type="button"
@@ -315,8 +322,8 @@ function ImportDone({
           <div className="mt-5 rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-900">
             <p className="font-semibold">Set your rates</p>
             <p className="mt-0.5">
-              Imported records have no prices yet, so bookings can&apos;t price
-              them until you add yours.
+              These came without prices, so bookings can&apos;t price them until
+              you add yours.
             </p>
             <ul className="mt-2 space-y-1">
               {hotels.map((h) => (
